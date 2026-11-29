@@ -1,15 +1,16 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 
-const phases = JSON.parse(readFileSync(new URL('../src/app/punto-cero-inmersivo/phases.json', import.meta.url)));
+const defaultPhases = JSON.parse(readFileSync(new URL('../src/app/punto-cero-inmersivo/phases.json', import.meta.url)));
 const recipes = JSON.parse(readFileSync(new URL('../src/app/punto-cero-inmersivo/recipes.json', import.meta.url)));
 for (const recipe of recipes) {
+  const phases = recipe.stages ?? defaultPhases;
   const channels = recipe.rightTones ? [recipe.tones, recipe.rightTones] : [recipe.tones];
   const frameBytes = channels.length * 2;
   if (channels.some(tones => tones.length !== phases.length || !tones.every(hz => Number.isFinite(hz) && hz > 0 && hz <= 2000))) {
     throw new Error('Secuencia de tonos inválida en ' + recipe.name);
   }
   const rate = 12000;
-  const samples = phases.at(-1).end * rate;
+  const samples = (phases.at(-1).end + (recipe.silenceSeconds ?? 0)) * rate;
   const wav = Buffer.alloc(44 + samples * frameBytes);
   wav.write('RIFF');
   wav.writeUInt32LE(wav.length - 8, 4);

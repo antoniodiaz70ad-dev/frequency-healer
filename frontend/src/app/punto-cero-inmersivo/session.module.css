@@ -18,3 +18,5 @@
 
 .delayedReading{composes:reading;animation:revealReading 0s 5s both}
 @keyframes revealReading{from{visibility:hidden}to{visibility:visible}}
+
+.delayedCue{animation:revealReading 0s 3s both}.quiet{grid-area:1/1/-1/-1;text-align:center}.commitment label{display:grid;gap:.4rem;margin-top:1rem}.commitment input,.commitment textarea{padding:.65rem;border:1px solid currentColor;border-radius:.5rem}

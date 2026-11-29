@@ -50,5 +50,56 @@
       "Observa qué cambia cuando ambos oídos vuelven a recibir el mismo tono.",
       "Intenta reconocer el regreso del pulso antes de mirar los tonos."
     ]
+  },
+  {
+    "name": "De la intención a la acción",
+    "audio": "punto-cero-intencion-accion-v1.wav",
+    "tones": [
+      432,
+      528,
+      639,
+      852,
+      963
+    ],
+    "rightTones": [
+      440,
+      532,
+      645,
+      856,
+      967
+    ],
+    "silenceSeconds": 5,
+    "stages": [
+      {
+        "end": 60,
+        "name": "Intención",
+        "color": "green",
+        "cue": "¿Qué quiero lograr hoy, en una frase?"
+      },
+      {
+        "end": 120,
+        "name": "Visualización",
+        "color": "gold",
+        "cue": "¿Cómo se vería el primer paso si ya lo estuviera dando?"
+      },
+      {
+        "end": 180,
+        "name": "Conexión",
+        "color": "pink",
+        "cue": "¿Con quién necesito hablar y qué le voy a decir?"
+      },
+      {
+        "end": 240,
+        "name": "Discernimiento",
+        "color": "indigo",
+        "cue": "¿Qué estoy suponiendo y cómo podría comprobarlo?"
+      },
+      {
+        "end": 300,
+        "name": "Acción",
+        "color": "violet",
+        "cue": "¿Qué haré al terminar y a qué hora?"
+      }
+    ]
   }
 ]
