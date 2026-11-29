@@ -1,6 +1,11 @@
-export const paletteNames = { original: 'Original', amber: 'Ámbar', blue: 'Azul', red: 'Rojo', teal: 'Azul verdoso', gray: 'Gris' } as const;
+export const paletteNames = { original: 'Original', amber: 'Ámbar', blue: 'Azul', red: 'Rojo', teal: 'Azul verdoso', gray: 'Gris', green:'Verde', gold:'Dorado', pink:'Rosa', indigo:'Índigo', violet:'Violeta' } as const;
 export type CymaticsPalette = keyof typeof paletteNames;
 export const palettes = {
+  green: {field:'#63d88a',positive:'#baf4b9',negative:'#388451',node:'#baf4b9',grainDark:'#388451',grainLight:'#63d88a'},
+  gold: {field:'#ffd357',positive:'#ffe794',negative:'#b68628',node:'#ffe794',grainDark:'#b68628',grainLight:'#ffd357'},
+  pink: {field:'#ff9bc4',positive:'#ffd2e3',negative:'#ba638b',node:'#ffd2e3',grainDark:'#ba638b',grainLight:'#ff9bc4'},
+  indigo: {field:'#9099ff',positive:'#c3c8ff',negative:'#5c60b9',node:'#c3c8ff',grainDark:'#5c60b9',grainLight:'#9099ff'},
+  violet: {field:'#c79cff',positive:'#e5c3ff',negative:'#8859ba',node:'#e5c3ff',grainDark:'#8859ba',grainLight:'#c79cff'},
   original: {field:'#ab76e8',positive:'#32d8dc',negative:'#a45ee5',node:'#79f4dc',grainDark:'#bfae8a',grainLight:'#e9dcc0'},
   amber: {field:'#ffc36a',positive:'#ffe895',negative:'#c37744',node:'#ffe0a4',grainDark:'#c28638',grainLight:'#ffe0a2'},
   blue: {field:'#83caff',positive:'#a1eaff',negative:'#8d83dc',node:'#c5e6ff',grainDark:'#629fd0',grainLight:'#c6e9ff'},
