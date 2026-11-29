@@ -15,3 +15,6 @@
 .recipes label{display:flex;align-items:center;gap:.45rem;padding:.5rem .7rem;border:1px solid currentColor;border-radius:.6rem;cursor:pointer}
 .tones{list-style:none;padding:0;margin:1rem 0}
 .tones li{display:flex;align-items:center;gap:.6rem}.tones i{width:.75rem;height:.75rem;border-radius:50%}.tones strong{margin-left:auto;font-variant-numeric:tabular-nums}
+
+.delayedReading{composes:reading;animation:revealReading 0s 5s both}
+@keyframes revealReading{from{visibility:hidden}to{visibility:visible}}

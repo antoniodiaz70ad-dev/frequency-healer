@@ -28,5 +28,27 @@
       227.04,
       374.44
     ]
+  },
+  {
+    "name": "Binaural · 3 Hz",
+    "audio": "punto-cero-binaural-3-v1.wav",
+    "tones": [
+      528,
+      528,
+      525,
+      525
+    ],
+    "rightTones": [
+      528,
+      525,
+      525,
+      528
+    ],
+    "cues": [
+      "Familiarízate con el tono estable en ambos oídos.",
+      "Escucha si percibes un pulso suave, unas tres veces por segundo.",
+      "Observa qué cambia cuando ambos oídos vuelven a recibir el mismo tono.",
+      "Intenta reconocer el regreso del pulso antes de mirar los tonos."
+    ]
   }
 ]

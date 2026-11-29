@@ -10,7 +10,12 @@ import styles from './session.module.css';
 export default function ImmersiveSession(){
   const [phase,setPhase]=useState(-1),[message,setMessage]=useState('');
   const [recipe,setRecipe]=useState(recipes[0]);
-  const phases=useMemo(()=>stages.map((stage,index)=>({...stage,hz:recipe.tones[index]})),[recipe]);
+  const phases=useMemo(()=>stages.map((stage,index)=>{
+    const hz=recipe.tones[index],right=recipe.rightTones?.[index];
+    const label=right===undefined ? hz.toFixed(2)+' Hz' : right===hz
+      ? hz+' Hz · Ambos oídos' : 'Izq. '+hz+' Hz · Der. '+right+' Hz';
+    return {...stage,hz,label,cue:recipe.cues?.[index]??stage.cue};
+  }),[recipe]);
   const stage=useRef<HTMLDivElement>(null), audio=useRef<HTMLAudioElement>(null);
   const mode=useRef<'session'|'preview'|null>(null), ticket=useRef(0), lock=useRef<WakeLockSentinel|null>(null);
   const release=useCallback(()=>{
@@ -71,7 +76,7 @@ export default function ImmersiveSession(){
     <audio key={recipe.audio} ref={audio} src={'/'+recipe.audio} preload="metadata" playsInline onTimeUpdate={sync}
       onError={()=>{if(mode.current)finish('No se pudo cargar el audio. Comprueba tu conexión y vuelve a intentarlo.');}}
       onPause={()=>{if(mode.current && audio.current?.paused && !audio.current.ended)finish('Audio interrumpido. Puedes volver a comenzar.');}}
-      onEnded={()=>finish('Sesión completa. Haz ahora el primer paso que elegiste.')}/>
+      onEnded={()=>finish(recipe.rightTones?'Sesión completa. ¿En qué minutos percibiste el pulso?':'Sesión completa. Haz ahora el primer paso que elegiste.')}/>
     {phase<0?<><h1>Punto Cero inmersivo</h1><p>4 minutos · Audífonos · Un minuto por etapa</p>
       <fieldset className={styles.recipes}><legend>Elige tu receta</legend>
         {recipes.map(option=><label key={option.name}>
@@ -79,15 +84,16 @@ export default function ImmersiveSession(){
           {option.name}
         </label>)}
       </fieldset>
+      {recipe.rightTones && <p>Usa audífonos estéreo con el audio mono desactivado. La membrana muestra el tono del oído izquierdo.</p>}
       <ol className={styles.tones} aria-label="Secuencia por minuto">{phases.map((step,index)=><li key={step.end}>
         <i aria-hidden="true" style={{backgroundColor:palettes[step.color as CymaticsPalette].field}}/>
-        <span>Min {index+1} · {paletteNames[step.color as CymaticsPalette]}</span><strong>{step.hz.toFixed(2)} Hz</strong>
+        <span>Min {index+1} · {paletteNames[step.color as CymaticsPalette]}</span><strong>{step.label}</strong>
       </li>)}</ol>
       <p>Coloca la pantalla a una distancia cómoda. Puedes escuchar el tono de inicio y ajustar el volumen antes de comenzar.</p>
       <button onClick={()=>void start('preview')}>Comprobar sonido</button>{' '}
       <button onClick={()=>void start('session')}>Comenzar sesión inmersiva</button><p role="status">{message}</p><a href="/marina-punto-cero/compositor">Volver al compositor</a></>:
-      <><div className={styles.figure}><CymaticsCanvas resetToken={current.hz} config={config} field={field} label="Membrana circular de borde fijo" immersive/></div>
-      <section aria-live="polite" className={styles.caption}><strong className={styles.reading} style={{color:palettes[palette].field}}>{current.hz.toFixed(2)} Hz · {paletteNames[palette]}</strong><h1>{current.name}</h1><p>{current.cue}</p></section>
+      <><div className={styles.figure}><CymaticsCanvas resetToken={phase} config={config} field={field} label="Membrana circular de borde fijo" immersive/></div>
+      <section aria-live="polite" className={styles.caption}><strong key={phase} className={recipe.rightTones && phase===3 ? styles.delayedReading : styles.reading} style={{color:palettes[palette].field}}>{current.label} · {paletteNames[palette]}</strong><h1>{current.name}</h1><p>{current.cue}</p></section>
       <button className={styles.stop} onClick={()=>finish('Sesión detenida.')}>Salir</button></>}
   </div>;
 }
