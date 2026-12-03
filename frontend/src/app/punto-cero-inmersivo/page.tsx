@@ -97,7 +97,7 @@ export default function ImmersiveSession(){
       </li>)}</ol>
       <p>Coloca la pantalla a una distancia cómoda. Puedes escuchar el tono de inicio y ajustar el volumen antes de comenzar.</p>
       <button onClick={()=>void start('preview')}>Comprobar sonido</button>{' '}
-      <button onClick={()=>void start('session')}>Comenzar sesión inmersiva</button><p role="status">{message}</p><a href="/marina-punto-cero/compositor">Volver al compositor</a></>:
+      <button onClick={()=>void start('session')}>Comenzar sesión inmersiva</button><p role="status">{message}</p><p><a href="/pulso-de-luz">Pulso de luz · práctica a tu ritmo</a></p><a href="/marina-punto-cero/compositor">Volver al compositor</a></>:
       <>{closing?<section className={styles.quiet}><h1>Silencio</h1><p>Hoy, a las ___, voy a ___.</p></section>:<><div className={styles.figure}><CymaticsCanvas resetToken={phase} config={config} field={field} label="Membrana circular de borde fijo" immersive/></div>
       <section aria-live="polite" className={styles.caption}><strong key={phase} className={recipe.rightTones && !recipe.stages && phase===3 ? styles.delayedReading : styles.reading} style={{color:palettes[palette].field}}>{current.label} · {paletteNames[palette]}</strong><h1>{current.name}</h1><p key={`cue-${phase}`} className={recipe.stages?styles.delayedCue:undefined}>{current.cue}</p></section></>}
       <button className={styles.stop} onClick={()=>finish('Sesión detenida.')}>Salir</button></>}
