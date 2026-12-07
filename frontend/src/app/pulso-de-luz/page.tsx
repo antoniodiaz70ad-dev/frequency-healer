@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAudioEngine } from '@/lib/audioEngine';
 import { acquirePlaybackSession } from '@/lib/marina/backgroundPlayback';
 import styles from './pulse.module.css';
+import SacredGeometryScene from '@/components/practice/SacredGeometryScene';
 
 const steps = [
   { title: 'Abrir posibilidades', question: '¿Qué quiero crear?', next: 'Concentrar mi intención' },
@@ -80,8 +81,8 @@ export default function LightPulse() {
         <p>Explora una intención, elige una idea y nombra tu siguiente acción. Tú marcas el ritmo.</p>
       </header>
       <div className={styles.instrument} data-phase={step}>
-        <div className={styles.scene} aria-hidden="true">
-          <span className={styles.halo} /><span className={styles.sphere} /><span className={styles.core} />
+        <div className={styles.scene}>
+          <SacredGeometryScene phase={step} />
         </div>
         <div className={styles.controls}>
           <div aria-live="polite" aria-atomic="true">
