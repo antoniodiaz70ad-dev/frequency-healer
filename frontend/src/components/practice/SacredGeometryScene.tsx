@@ -6,11 +6,11 @@ type Props = { phase: number };
 
 const flowerCenters: [number, number][] = [
   [0, 0],
-  ...Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * 48, Math.sin(i * Math.PI / 3) * 48]),
-  ...Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * 96, Math.sin(i * Math.PI / 6) * 96]),
+  ...Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos(i * Math.PI / 3) * 48, Math.sin(i * Math.PI / 3) * 48]),
+  ...Array.from({ length: 12 }, (_, i): [number, number] => [Math.cos(i * Math.PI / 6) * 96, Math.sin(i * Math.PI / 6) * 96]),
 ];
 
-const metatronNodes: [number, number][] = Array.from({ length: 12 }, (_, i) => {
+const metatronNodes: [number, number][] = Array.from({ length: 12 }, (_, i): [number, number] => {
   const radius = i < 6 ? 56 : 112;
   const ringIndex = i % 6;
   const a = (ringIndex * Math.PI) / 3 - Math.PI / 2 + (i < 6 ? 0 : Math.PI / 6);
