@@ -41,7 +41,7 @@
 .petal { stroke-opacity: .4; }
 .bindu { fill: #fff2c5; filter: drop-shadow(0 0 8px #f6d98c); }
 .binduHalo { fill: none; stroke: #e9d18f; stroke-opacity: .5; stroke-width: 1; }
-.flowerCircle { stroke-opacity: .68; stroke-width: 1.1; }
+.flowerCircle { stroke-opacity: .68; stroke-width: 1.1; stroke-dasharray: 302; stroke-dashoffset: 302; animation: circle-draw 8s ease-in-out infinite; }
 .torusLine { stroke-width: 1.4; stroke-opacity: .8; }
 .torusInner { stroke-opacity: .55; stroke-dasharray: 4 5; }
 .flowPath { stroke-width: 1.6; stroke-opacity: .9; stroke-dasharray: 5 8; }
@@ -62,6 +62,7 @@
   text-align: center;
   padding-bottom: .25rem;
 }
+@keyframes circle-draw { 0%, 12% { stroke-dashoffset: 302; } 58%, 100% { stroke-dashoffset: 0; } }
 @keyframes yantra-turn { to { transform: rotate(360deg); } }
 @keyframes flower-form { 0%,100% { transform: scale(.94); opacity: .72; } 50% { transform: scale(1.04); opacity: 1; } }
 @keyframes torus-turn { to { transform: rotate(360deg); } }
@@ -77,5 +78,5 @@
 .frame[data-geometry-phase='2'] .yantra,
 .frame[data-geometry-phase='2'] .flower { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .aura, .corePulse, .yantra, .flower, .torus, .metatron { animation: none !important; }
+  .aura, .corePulse, .yantra, .flower, .torus, .metatron, .flowerCircle { animation: none !important; stroke-dashoffset: 0; }
 }
