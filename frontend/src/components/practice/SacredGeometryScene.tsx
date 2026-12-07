@@ -4,15 +4,17 @@ import styles from './SacredGeometryScene.module.css';
 
 type Props = { phase: number };
 
-const flowerCenters = [
+const flowerCenters: [number, number][] = [
   [0, 0],
   ...Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * 48, Math.sin(i * Math.PI / 3) * 48]),
   ...Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * 96, Math.sin(i * Math.PI / 6) * 96]),
 ];
 
-const outerNodes = Array.from({ length: 6 }, (_, i) => {
-  const a = (i * Math.PI) / 3 - Math.PI / 2;
-  return [180 + Math.cos(a) * 112, 180 + Math.sin(a) * 112];
+const metatronNodes: [number, number][] = Array.from({ length: 12 }, (_, i) => {
+  const radius = i < 6 ? 56 : 112;
+  const ringIndex = i % 6;
+  const a = (ringIndex * Math.PI) / 3 - Math.PI / 2 + (i < 6 ? 0 : Math.PI / 6);
+  return [180 + Math.cos(a) * radius, 180 + Math.sin(a) * radius];
 });
 
 function SriYantra() {
@@ -46,7 +48,7 @@ function FlowerOfLife() {
     <g className={styles.flower}>
       <circle cx="180" cy="180" r="142" className={styles.outerRing} />
       {flowerCenters.map(([x, y], i) => (
-        <circle key={i} cx={180 + x} cy={180 + y} r="48" className={styles.flowerCircle} />
+        <circle key={i} cx={180 + x} cy={180 + y} r="48" className={styles.flowerCircle} style={{ animationDelay: `${i * 110}ms` }} />
       ))}
       <circle cx="180" cy="180" r="7" className={styles.bindu} />
     </g>
@@ -65,11 +67,11 @@ function TorusAndMetatron() {
       </g>
       <g className={styles.metatron}>
         <circle cx="180" cy="180" r="112" className={styles.metatronRing} />
-        {outerNodes.map(([x, y], i) => <line key={i} x1="180" y1="180" x2={x} y2={y} className={styles.metatronLine} />)}
-        {outerNodes.map(([x, y], i) => outerNodes.slice(i + 1).map(([x2, y2], j) => (
+        {metatronNodes.map(([x, y], i) => <line key={`c-${i}`} x1="180" y1="180" x2={x} y2={y} className={styles.metatronLine} />)}
+        {metatronNodes.map(([x, y], i) => metatronNodes.slice(i + 1).map(([x2, y2], j) => (
           <line key={`${i}-${j}`} x1={x} y1={y} x2={x2} y2={y2} className={styles.metatronFine} />
         )))}
-        {outerNodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="4" className={styles.node} />)}
+        {metatronNodes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="4" className={styles.node} />)}
         <circle cx="180" cy="180" r="5" className={styles.bindu} />
       </g>
     </>
