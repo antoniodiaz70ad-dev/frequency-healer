@@ -27,6 +27,6 @@ test('sacred geometry honors reduced-motion preferences', { timeout: 45000 }, as
   t.after(() => context.close());
   const page = await context.newPage();
   await page.goto(harness.origin + '/pulso-de-luz');
-  const animation = await page.locator('svg .').first().evaluate(el => getComputedStyle(el).animationName);
+  const animation = await page.locator('svg circle').first().evaluate(el => getComputedStyle(el).animationName);
   assert.equal(animation, 'none');
 });
