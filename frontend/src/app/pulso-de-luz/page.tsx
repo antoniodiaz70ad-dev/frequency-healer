@@ -97,7 +97,7 @@ export default function LightPulse() {
           {notice && <p role="status">{notice}</p>}
         </div>
       </div>
-      <p className={styles.note}>La luz responde a tus toques. Puedes realizar toda la práctica en silencio.</p>
+      <p className={styles.note}>La geometría acompaña cada etapa con movimiento suave. Puedes realizar toda la práctica en silencio.</p>
     </section>
   );
 }
