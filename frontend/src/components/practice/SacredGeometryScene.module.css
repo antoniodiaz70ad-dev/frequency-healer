@@ -1,0 +1,82 @@
+.frame {
+  display: grid;
+  justify-items: center;
+  gap: .2rem;
+  width: 100%;
+  padding: .7rem .5rem .35rem;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 48%, #17233b 0%, #0b1222 52%, #070b15 100%);
+}
+.art {
+  display: block;
+  width: min(100%, 21rem);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 15px #d5b96b22);
+}
+.aura {
+  fill: none;
+  stroke: #d8bd78;
+  stroke-opacity: .18;
+  stroke-width: .8;
+  transform-origin: center;
+  animation: aura-breathe 9s ease-in-out infinite;
+}
+.outerRing, .innerRing {
+  fill: none;
+  stroke: #e5ce91;
+  stroke-width: 1.2;
+  stroke-opacity: .55;
+}
+.innerRing { stroke-opacity: .3; stroke-dasharray: 2 5; }
+.triangle, .triangleSoft, .flowerCircle, .petal, .torusLine, .torusInner,
+.flowPath, .metatronRing, .metatronLine, .metatronFine {
+  fill: none;
+  stroke: #e6ca82;
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.triangle { stroke-opacity: .88; }
+.triangleSoft { stroke-opacity: .48; stroke-width: 1; }
+.petal { stroke-opacity: .4; }
+.bindu { fill: #fff2c5; filter: drop-shadow(0 0 8px #f6d98c); }
+.binduHalo { fill: none; stroke: #e9d18f; stroke-opacity: .5; stroke-width: 1; }
+.flowerCircle { stroke-opacity: .68; stroke-width: 1.1; stroke-dasharray: 302; stroke-dashoffset: 302; animation: circle-draw 8s ease-in-out infinite; }
+.torusLine { stroke-width: 1.4; stroke-opacity: .8; }
+.torusInner { stroke-opacity: .55; stroke-dasharray: 4 5; }
+.flowPath { stroke-width: 1.6; stroke-opacity: .9; stroke-dasharray: 5 8; }
+.metatronRing { stroke-opacity: .35; stroke-dasharray: 3 7; }
+.metatronLine { stroke-width: 1; stroke-opacity: .7; }
+.metatronFine { stroke-width: .8; stroke-opacity: .32; }
+.node { fill: #f1dba2; filter: drop-shadow(0 0 4px #f1dba2); }
+.corePulse { transform-origin: 180px 180px; animation: core-pulse 6s ease-in-out infinite; }
+.yantra { transform-origin: center; animation: yantra-turn 48s linear infinite; }
+.flower { transform-origin: center; animation: flower-form 12s ease-in-out infinite; }
+.torus { transform-origin: center; animation: torus-turn 24s linear infinite; }
+.metatron { transform-origin: center; animation: metatron-turn 72s linear infinite reverse; }
+.caption {
+  color: #d9c58f;
+  font-size: .78rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-align: center;
+  padding-bottom: .25rem;
+}
+@keyframes circle-draw { 0%, 12% { stroke-dashoffset: 302; } 58%, 100% { stroke-dashoffset: 0; } }
+@keyframes yantra-turn { to { transform: rotate(360deg); } }
+@keyframes flower-form { 0%,100% { transform: scale(.94); opacity: .72; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes torus-turn { to { transform: rotate(360deg); } }
+@keyframes metatron-turn { to { transform: rotate(360deg); } }
+@keyframes aura-breathe { 0%,100% { transform: scale(.94); opacity: .55; } 50% { transform: scale(1.04); opacity: 1; } }
+@keyframes core-pulse { 0%,100% { transform: scale(.72); opacity: .55; } 50% { transform: scale(1.2); opacity: 1; } }
+.frame[data-geometry-phase='0'] .flower,
+.frame[data-geometry-phase='0'] .torus,
+.frame[data-geometry-phase='0'] .metatron { display: none; }
+.frame[data-geometry-phase='1'] .yantra,
+.frame[data-geometry-phase='1'] .torus,
+.frame[data-geometry-phase='1'] .metatron { display: none; }
+.frame[data-geometry-phase='2'] .yantra,
+.frame[data-geometry-phase='2'] .flower { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .aura, .corePulse, .yantra, .flower, .torus, .metatron, .flowerCircle { animation: none !important; stroke-dashoffset: 0; }
+}

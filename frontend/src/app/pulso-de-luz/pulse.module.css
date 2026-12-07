@@ -9,60 +9,26 @@
 .practice h1 { font-family: var(--font-serif, Georgia, serif); font-size: clamp(2rem, 6vw, 3rem); }
 .practice header p { margin-top: .5rem; line-height: 1.5; }
 .instrument {
-  --fh-text-secondary: #d0e5da;
-  --fh-text: #eff8ef;
-  --fh-border-strong: #91af9e;
+  --fh-text-secondary: #d9c58f;
+  --fh-text: #f5f0df;
+  --fh-border-strong: #a88c51;
   overflow: hidden;
-  border: 1px solid #3c5b52;
+  border: 1px solid #5c5038;
   border-radius: 1.3rem;
-  background: #112620;
+  background: #090f1d;
   color: #eff8ef;
 }
 .scene {
-  position: relative;
+  min-height: clamp(18rem, 70vw, 25rem);
   display: grid;
   place-items: center;
-  min-height: clamp(11rem, 35vw, 15rem);
-  isolation: isolate;
-  background: radial-gradient(ellipse at 50% 55%, #16403a, #102923 54%, #0b201b 90%);
+  overflow: hidden;
+  background: #080d19;
 }
-.scene span {
-  position: absolute;
-  border-radius: 50%;
-  transition: transform 2.2s ease, opacity 2.2s ease;
-}
-.halo {
-  width: 9rem;
-  height: 9rem;
-  background: radial-gradient(circle, #d3ffce55, #64edcb22 35%, transparent 70%);
-}
-.sphere {
-  width: 6.5rem;
-  height: 6.5rem;
-  border: 1px solid #a9e9cea6;
-  background:
-    radial-gradient(ellipse at 34% 18%, #ddfff075, transparent 23%),
-    radial-gradient(ellipse at 68% 78%, #72dcb030, transparent 38%),
-    radial-gradient(circle at 49% 46%, transparent 55%, #96fadc38 81%);
-  box-shadow: inset -3px -4px 10px #a1f4f139, 0 0 15px #a3f8dc19;
-  transform: scale(1.15);
-}
-.core {
-  width: 3.5rem;
-  height: 3.5rem;
-  opacity: .16;
-  transform: scale(.25);
-  background: radial-gradient(circle, #fff9dc 1%, #d9ffdc 15%, #a4f5cc88 34%, #81e9cd20 53%, transparent 74%);
-}
-.instrument[data-phase='1'] .sphere { transform: scale(.64); }
-.instrument[data-phase='1'] .core { opacity: .75; transform: scale(.65); }
-.instrument[data-phase='2'] .sphere { transform: scale(.46); opacity: .55; }
-.instrument[data-phase='2'] .core { opacity: 1; transform: scale(1.32); }
-.instrument[data-phase='2'] .halo { transform: scale(1.33); }
 .controls { display: grid; gap: .8rem; padding: clamp(1rem, 4vw, 1.6rem); }
 .controls h2 { font-size: clamp(1.3rem, 4vw, 1.55rem); line-height: 1.35; margin: .3rem 0 .4rem; color: inherit; }
 .controls button { min-height: 44px; white-space: normal; }
-.phase { color: #bbd9c8; font-size: .9rem; }
+.phase { color: #d9c58f; font-size: .9rem; }
 .note { font-size: .95rem; }
 @media (prefers-reduced-motion: reduce) {
   .scene span { transition: none; }
