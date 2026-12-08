@@ -2,18 +2,22 @@
 
 import styles from './SacredGeometryScene.module.css';
 
-type Props = { phase: number };
+type Props = { phase: number; staticMotion?: boolean };
 
 const flowerCenters: [number, number][] = [
   [0, 0],
   ...Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos(i * Math.PI / 3) * 48, Math.sin(i * Math.PI / 3) * 48]),
-  ...Array.from({ length: 12 }, (_, i): [number, number] => [Math.cos(i * Math.PI / 6) * 96, Math.sin(i * Math.PI / 6) * 96]),
+  ...Array.from({ length: 12 }, (_, i): [number, number] => {
+    const radius = i % 2 === 0 ? 96 : 48 * Math.sqrt(3);
+    const angle = i * Math.PI / 6;
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+  }),
 ];
 
 const metatronNodes: [number, number][] = Array.from({ length: 12 }, (_, i): [number, number] => {
   const radius = i < 6 ? 56 : 112;
   const ringIndex = i % 6;
-  const a = (ringIndex * Math.PI) / 3 - Math.PI / 2 + (i < 6 ? 0 : Math.PI / 6);
+  const a = (ringIndex * Math.PI) / 3 - Math.PI / 2;
   return [180 + Math.cos(a) * radius, 180 + Math.sin(a) * radius];
 });
 
@@ -46,9 +50,9 @@ function SriYantra() {
 function FlowerOfLife() {
   return (
     <g className={styles.flower}>
-      <circle cx="180" cy="180" r="142" className={styles.outerRing} />
+      <circle cx="180" cy="180" r="144" className={styles.outerRing} />
       {flowerCenters.map(([x, y], i) => (
-        <circle key={i} cx={180 + x} cy={180 + y} r="48" className={styles.flowerCircle} style={{ animationDelay: `${i * 110}ms` }} />
+        <circle data-flower-circle="" key={i} cx={180 + x} cy={180 + y} r="48" className={styles.flowerCircle} style={{ animationDelay: `${i * 110}ms` }} />
       ))}
       <circle cx="180" cy="180" r="7" className={styles.bindu} />
     </g>
@@ -78,11 +82,11 @@ function TorusAndMetatron() {
   );
 }
 
-export default function SacredGeometryScene({ phase }: Props) {
+export default function SacredGeometryScene({ phase, staticMotion = false }: Props) {
   const safePhase = Math.max(0, Math.min(2, phase));
-  const labels = ['Sri Yantra en movimiento', 'Flor de la Vida en formación', 'Toroide y Cubo de Metatrón en movimiento'];
+  const labels = ['Sri Yantra (interpretación visual)', 'Flor de la Vida', 'Toroide y Cubo de Metatrón (interpretación visual)'];
   return (
-    <div className={styles.frame} data-geometry-phase={safePhase}>
+    <div className={styles.frame} data-geometry-phase={safePhase} data-static-motion={staticMotion}>
       <svg className={styles.art} viewBox="0 0 360 360" role="img" aria-label={labels[safePhase]} focusable="false">
         <defs>
           <radialGradient id="sacredCore">
@@ -92,7 +96,7 @@ export default function SacredGeometryScene({ phase }: Props) {
           </radialGradient>
         </defs>
         <circle cx="180" cy="180" r="156" className={styles.aura} />
-        {safePhase === 0 ? <SriYantra /> : safePhase === 1 ? <FlowerOfLife /> : <TorusAndMetatron />}
+        <g key={safePhase} className={styles.phaseEnter}>{safePhase === 0 ? <SriYantra /> : safePhase === 1 ? <FlowerOfLife /> : <TorusAndMetatron />}</g>
         <circle cx="180" cy="180" r="34" fill="url(#sacredCore)" className={styles.corePulse} />
       </svg>
       <span className={styles.caption}>{safePhase === 0 ? 'Sri Yantra' : safePhase === 1 ? 'Flor de la Vida' : 'Toroide · Metatrón'}</span>

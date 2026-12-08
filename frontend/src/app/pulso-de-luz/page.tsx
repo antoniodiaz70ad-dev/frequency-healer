@@ -14,6 +14,7 @@ const steps = [
 
 export default function LightPulse() {
   const [step, setStep] = useState(0);
+  const [staticMotion, setStaticMotion] = useState(false);
   const [sound, setSound] = useState<'off' | 'starting' | 'on'>('off');
   const [notice, setNotice] = useState('');
   const playback = useRef<null | (() => void)>(null);
@@ -82,11 +83,11 @@ export default function LightPulse() {
       </header>
       <div className={styles.instrument} data-phase={step}>
         <div className={styles.scene}>
-          <SacredGeometryScene phase={step} />
+          <SacredGeometryScene phase={step} staticMotion={staticMotion} />
         </div>
         <div className={styles.controls}>
           <div aria-live="polite" aria-atomic="true">
-            <p className={styles.phase}>{phase.title}</p>
+            <p className={styles.phase}>Etapa {step + 1} de {steps.length} · {phase.title}</p>
             <h2>{phase.question}</h2>
           </div>
           <button type="button" className="fh-action fh-action--primary" onClick={advance}>{phase.next}</button>
@@ -94,10 +95,11 @@ export default function LightPulse() {
             aria-pressed={sound === 'on'} onClick={() => void toggleTone()}>
             {sound === 'on' ? 'Silenciar tono de 528 Hz' : sound === 'starting' ? 'Cancelar inicio del tono' : 'Escuchar tono de 528 Hz'}
           </button>
+          <button type="button" className="fh-action fh-action--secondary" aria-pressed={staticMotion} onClick={() => setStaticMotion(value => !value)}>Geometría estática</button>
           {notice && <p role="status">{notice}</p>}
         </div>
       </div>
-      <p className={styles.note}>La geometría acompaña cada etapa con movimiento suave. Puedes realizar toda la práctica en silencio.</p>
+      <p className={styles.note}>La geometría es una representación contemplativa. Puedes mantenerla estática o realizar toda la práctica en silencio. Si tu dispositivo solicita movimiento reducido, se mantiene inmóvil.</p>
     </section>
   );
 }
