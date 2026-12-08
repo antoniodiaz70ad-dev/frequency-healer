@@ -3,7 +3,7 @@ export type Destination = { id: string; title: string; description: string; href
 export const destinations: Destination[] = [
  { id:"sesion-guiada", title:"Sesión guiada", description:"Parte de una intención y revisa una propuesta antes de escuchar.", href:"/voz", group:"practicar", gated:"voice" },
  { id:"marina", title:"Marina · Punto Cero", description:"Explora sonido, emoción e imagen con tus prácticas de 12 y 24 minutos.", href:"/marina-punto-cero", group:"practicar" },
- { id:"pulso-de-luz", title:"Pulso de luz", description:"Concentra una intención en una acción con una burbuja luminosa y un tono opcional de 528 Hz.", href:"/pulso-de-luz", group:"practicar" },
+ { id:"pulso-de-luz", title:"Pulso de luz", description:"Concentra una intención en una acción con geometría sagrada animada y un tono opcional de 528 Hz.", href:"/pulso-de-luz", group:"practicar" },
  { id:"cristales", title:"Preparación de cristales", description:"Prepara tu pieza, define una intención y recorre la guía de sonido.", href:"/preparacion-cristales", group:"practicar" },
  { id:"respiracion", title:"Respiración y atención", description:"Practica a tu ritmo o sigue el programa de observación de 14 días.", href:"/respiracion-atencion", group:"practicar" },
  { id:"obe", title:"Exploración OBE", description:"Preparación contemplativa avanzada y registro de experiencias subjetivas.", href:"/sesion-nueva", group:"practicar" },
