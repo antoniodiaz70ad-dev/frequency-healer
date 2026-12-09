@@ -1,6 +1,7 @@
 /** Presentation-only destinations. Existing module routes and storage remain canonical. */
 export type Destination = { id: string; title: string; description: string; href: string; group: "practicar" | "estudiar" | "experimentar"; gated?: "voice" | "harmonic" };
 export const destinations: Destination[] = [
+ { id:"yo-soy", title:"YO SOY · CCS", description:"Punto Cero, Creador Consciente y Soberanía Onírica con sonido opcional y registro personal.", href:"/yo-soy", group:"practicar" },
  { id:"sesion-guiada", title:"Sesión guiada", description:"Parte de una intención y revisa una propuesta antes de escuchar.", href:"/voz", group:"practicar", gated:"voice" },
  { id:"marina", title:"Marina · Punto Cero", description:"Explora sonido, emoción e imagen con tus prácticas de 12 y 24 minutos.", href:"/marina-punto-cero", group:"practicar" },
  { id:"pulso-de-luz", title:"Pulso de luz", description:"Concentra una intención en una acción con una burbuja luminosa y un tono opcional de 528 Hz.", href:"/pulso-de-luz", group:"practicar" },
@@ -27,7 +28,7 @@ export function navigationGroup(path: string) {
  if (path.startsWith("/marina-punto-cero/estudio") || ["/biblioteca","/protocolos"].some(p=>path.startsWith(p))) return "/estudiar";
  if (path.startsWith("/marina-punto-cero/diario") || path.startsWith("/preparacion-cristales/cuaderno") || path==="/diario") return "/mis-registros";
  if (path.startsWith("/marina-punto-cero/compositor") || ["/laboratorio-cimatico","/laboratorio-armonico","/generador"].some(p=>path.startsWith(p))) return "/experimentar";
- if (["/pulso-de-luz","/voz","/marina-punto-cero","/preparacion-cristales","/respiracion-atencion","/sesion-nueva"].some(p=>path.startsWith(p))) return "/practicar";
+ if (["/yo-soy","/pulso-de-luz","/voz","/marina-punto-cero","/preparacion-cristales","/respiracion-atencion","/sesion-nueva"].some(p=>path.startsWith(p))) return "/practicar";
  return path;
 }
 export const FAVORITES_KEY = "fh.navigation.favorites.v1";
