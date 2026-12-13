@@ -1,5 +1,5 @@
 'use client';
-import {useState,useRef,useEffect,useCallback} from 'react';
+import {useState,useRef,useEffect,useCallback,useSyncExternalStore} from 'react';
 import Link from 'next/link';
 import {getAudioEngine} from '@/lib/audioEngine';
 import {acquirePlaybackSession} from '@/lib/marina/backgroundPlayback';
@@ -7,6 +7,19 @@ import {createCcsPlayback} from '@/lib/ccs/backgroundAudio';
 import styles from '../pulso-de-luz/pulse.module.css';
 import visualStyles from './ccs-visual.module.css';
 
+// Keep SSR and hydration consistent while observing browser capabilities.
+const subscribeVoice=(notify:()=>void)=>{
+ if(!('speechSynthesis' in window))return ()=>{};
+ window.speechSynthesis.addEventListener('voiceschanged',notify);
+ return ()=>window.speechSynthesis.removeEventListener('voiceschanged',notify);
+};
+const hasVoice=()=> 'speechSynthesis' in window && typeof SpeechSynthesisUtterance!=='undefined';
+const subscribeVisibility=(notify:()=>void)=>{
+ document.addEventListener('visibilitychange',notify);
+ return ()=>document.removeEventListener('visibilitychange',notify);
+};
+const isVisible=()=>!document.hidden;
+const serverFalse=()=>false;
 const banks=[[333,666,999],[432,648,864],[528,660,792]];
 const bankAt=(seconds:number)=>seconds<540?0:seconds<1080?1:2;
 function CreatorVisual({stage,mode,motion,running,color}:{stage:number;mode:string;motion:boolean;running:boolean;color?:string}){
@@ -24,22 +37,39 @@ const practices=[
  {name:'Creador 33 · YO SOY',minutes:33,tones:[333,666,999],steps:['Presencia: reconoce tu cuerpo y tu entorno.','Identidad: recuerda tus valores.','Punto Cero: observa sin urgencia.','Conciencia: reconoce las condiciones presentes.','Imaginación: concibe tres posibilidades.','Intención: define una dirección.','Integración emocional: reconoce lo que sientes.','Voluntad: elige una trayectoria.','Creación: define una acción concreta.','Responsabilidad: considera las consecuencias y cómo verificar el resultado.','Silencio: integra la experiencia y descansa.']}
 ];
 export default function YoSoy(){
- const [choice,setChoice]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[audio,setAudio]=useState(false),[binaural,setBinaural]=useState(false),[visual,setVisual]=useState(true),[motion,setMotion]=useState(false),[visualMode,setVisualMode]=useState('geometry'),[volume,setVolume]=useState(.035),[notice,setNotice]=useState(''),[before,setBefore]=useState(5),[after,setAfter]=useState(5),[notes,setNotes]=useState(''),[customTones,setCustomTones]=useState([432,528,864]),[customMinutes,setCustomMinutes]=useState(21),[intention,setIntention]=useState(''),[color,setColor]=useState('#d4af37'),[shape,setShape]=useState(2),[voice,setVoice]=useState(false),[voiceAvailable,setVoiceAvailable]=useState(false);
+ const [choice,setChoice]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[audio,setAudio]=useState(false),[binaural,setBinaural]=useState(false),[visual,setVisual]=useState(true),[motion,setMotion]=useState(false),[visualMode,setVisualMode]=useState('geometry'),[volume,setVolume]=useState(.035),[notice,setNotice]=useState(''),[before,setBefore]=useState(5),[after,setAfter]=useState(5),[notes,setNotes]=useState(''),[customTones,setCustomTones]=useState([432,528,864]),[customMinutes,setCustomMinutes]=useState(21),[intention,setIntention]=useState(''),[color,setColor]=useState('#d4af37'),[shape,setShape]=useState(2),[voice,setVoice]=useState(false),[voiceVolume,setVoiceVolume]=useState(.6);
+ const voiceAvailable=useSyncExternalStore(subscribeVoice,hasVoice,serverFalse);
+ const visible=useSyncExternalStore(subscribeVisibility,isVisible,serverFalse);
  const custom=choice===4;
  const p=custom?{name:'Compositor Soberano',minutes:customMinutes,tones:customTones,steps:['Reconoce tu intención.','Observa sin forzar resultados.','Elige una acción verificable.']}:practices[choice],total=p.minutes*60;
  const phase=Math.min(p.steps.length-1,Math.floor(elapsed/(custom?total/3:180)));
  const deadline=useRef(0),release=useRef<null|(()=>void)>(null),generation=useRef(0),playback=useRef<ReturnType<typeof createCcsPlayback>|null>(null),volumeRef=useRef(.035);
  const silence=useCallback(()=>{generation.current++; playback.current?.stop();playback.current=null;if(release.current){release.current();release.current=null;}},[]);
  const pause=useCallback(()=>{silence();if(typeof window!=='undefined'&&'speechSynthesis' in window)window.speechSynthesis.cancel();setRunning(false);},[silence]);
- useEffect(()=>{setVoiceAvailable('speechSynthesis' in window);},[]);
  const spoken=useRef('');
- useEffect(()=>{if(!running||!voice||!voiceAvailable||document.hidden||elapsed>=total||((choice===2||choice===3)&&elapsed>=total-180))return;const key=choice+':'+phase;if(spoken.current===key)return;spoken.current=key;const message=new SpeechSynthesisUtterance(p.steps[phase]);message.lang='es-MX';message.rate=.85;message.volume=.6;const voices=window.speechSynthesis.getVoices();const selected=voices.find(v=>v.lang.toLowerCase()==='es-mx')??voices.find(v=>v.lang.toLowerCase().startsWith('es'));if(selected)message.voice=selected;window.speechSynthesis.cancel();window.speechSynthesis.speak(message);},[running,voice,voiceAvailable,choice,phase,elapsed,total,p.steps]);
- useEffect(()=>()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel();},[]);
+ const phaseText=p.steps[phase];
+ const silentPhase=elapsed>=total||((choice===2||choice===3)&&elapsed>=total-180);
+ useEffect(()=>{
+  if(!running||!voice||!voiceAvailable||!visible||silentPhase)return;
+  const key=choice+':'+phase;
+  if(spoken.current===key)return;
+  const synth=window.speechSynthesis;
+  const message=new SpeechSynthesisUtterance(phaseText);
+  message.lang='es-MX';message.rate=.85;message.volume=voiceVolume;
+  const voices=synth.getVoices();
+  const selected=voices.find(v=>v.lang.toLowerCase()==='es-mx')??voices.find(v=>v.lang.toLowerCase().startsWith('es'));
+  if(selected)message.voice=selected;
+  let active=true;
+  message.onend=()=>{if(active)spoken.current=key;};
+  message.onerror=event=>{if(active&&event.error!=='canceled'&&event.error!=='interrupted')setNotice('La voz del dispositivo no pudo reproducir la instrucción. La guía escrita sigue disponible.');};
+  try{synth.cancel();synth.speak(message);}catch{queueMicrotask(()=>{if(active)setNotice('La voz del dispositivo no está disponible. La guía escrita sigue visible.');});}
+  return()=>{active=false;message.onend=null;message.onerror=null;synth.cancel();};
+ },[running,voice,voiceAvailable,visible,silentPhase,choice,phase,phaseText,voiceVolume]);
  useEffect(()=>{window.addEventListener('pagehide',pause);return()=>{window.removeEventListener('pagehide',pause);silence();};},[pause,silence]);
  useEffect(()=>{if(!running)return;const tick=()=>{const remaining=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));setElapsed(total-remaining);if(!remaining){pause();setNotice('Práctica completada.');}else if((choice===2||choice===3)&&remaining<=180&&release.current)silence();};const timer=window.setInterval(tick,250);document.addEventListener('visibilitychange',tick);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};},[running,total,choice,pause,silence]);
  async function start(){
   if(running){pause();return;}
-  const offset=elapsed>=total?0:elapsed;setElapsed(offset);deadline.current=Date.now()+(total-offset)*1000;setRunning(true);setNotice('');
+  const offset=elapsed>=total?0:elapsed;if(offset===0)spoken.current='';setElapsed(offset);deadline.current=Date.now()+(total-offset)*1000;setRunning(true);setNotice('');
   if(!audio||((choice===2||choice===3)&&offset>=total-180))return;
   const token=++generation.current;release.current=acquirePlaybackSession();
   try{
@@ -57,7 +87,7 @@ export default function YoSoy(){
  <label>Práctica <select disabled={running} value={choice} onChange={e=>{reset();setChoice(Number(e.target.value));setBinaural(false);}}>{practices.map((item,i)=><option key={item.name} value={i}>{item.name} · {item.minutes} min</option>)}<option value={4}>Compositor Soberano</option></select></label>
  {custom&&<fieldset disabled={running}><legend>Diseña tu práctica</legend><label>Intención <textarea maxLength={500} value={intention} onChange={e=>{reset();setIntention(e.target.value);}}/></label>{customTones.map((hz,i)=><label key={i}>Capa {i+1}: {hz} Hz <input type="range" min="40" max="1200" step="1" value={hz} onChange={e=>{reset();setCustomTones(old=>old.map((v,j)=>j===i?Number(e.target.value):v));}}/></label>)}<label>Duración: {customMinutes} min <input type="range" min="3" max="40" value={customMinutes} onChange={e=>{reset();setCustomMinutes(Number(e.target.value));}}/></label><label>Color <select value={color} onChange={e=>setColor(e.target.value)}><option value="#d4af37">Dorado</option><option value="#818cf8">Violeta</option><option value="#34d399">Verde</option><option value="#60a5fa">Azul</option></select></label><label>Forma <select value={shape} onChange={e=>setShape(Number(e.target.value))}><option value={0}>Círculos</option><option value={1}>Flor de la Vida</option><option value={2}>Toroide</option></select></label></fieldset>}
  <p>{choice===3&&elapsed>=1800?'Silencio e integración':(choice===3?banks[bankAt(elapsed)]:p.tones).join(' · ')+' Hz'} {binaural&&(choice===0||choice===2)?' · binaural 6 Hz':''}</p>{choice===3&&<p>Identidad 0–9 min · Expansión 9–18 min · Creación 18–30 min · Silencio 30–33 min. Tres acordes sucesivos, nunca nueve tonos juntos.</p>}
- {voiceAvailable&&<label><input type="checkbox" disabled={running} checked={voice} onChange={e=>setVoice(e.target.checked)}/> Guía hablada local en español (requiere pantalla activa; no es Arthur)</label>}
+ {voiceAvailable&&<><label><input type="checkbox" disabled={running} checked={voice} onChange={e=>setVoice(e.target.checked)}/> Guía hablada del dispositivo en español (requiere pantalla activa; no es Arthur)</label>{voice&&<label>Volumen de voz: {Math.round(voiceVolume*100)} % <input type="range" min="0" max="1" step=".05" value={voiceVolume} disabled={running} onChange={e=>setVoiceVolume(Number(e.target.value))}/></label>}</>}
  <label><input type="checkbox" disabled={running} checked={audio} onChange={e=>setAudio(e.target.checked)}/> Sonido opcional</label>
  {(choice===0||choice===2)&&<label><input type="checkbox" disabled={running} checked={binaural} onChange={e=>setBinaural(e.target.checked)}/> Binaural 6 Hz (auriculares estéreo)</label>}
  <label>Volumen <input type="range" min="0" max=".08" step=".005" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);volumeRef.current=v;playback.current?.setVolume(v);}}/></label>
