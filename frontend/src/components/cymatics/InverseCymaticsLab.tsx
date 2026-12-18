@@ -23,7 +23,7 @@ function Field({field,size,target,label}:{field:Float32Array;size:number;target:
   return <canvas ref={ref} width={243} height={243} role="img" aria-label={label} style={{width:'100%',maxWidth:360,aspectRatio:'1',height:'auto',borderRadius:8,display:'block',margin:'auto'}}/>;
 }
 export default function InverseCymaticsLab({navigation}:{navigation:ReactNode}){
-  const model=useMemo(createInverseModel,[]);
+  const model=useMemo(()=>createInverseModel(),[]);
   const [target,setTarget]=useState<Diagonal>('ascending'),[phase,setPhase]=useState(90),[message,setMessage]=useState('');
   const [colorHz,setColorHz]=useState(INVERSE_HZ),[colorMode,setColorMode]=useState<'octave'|'personal'|'neutral'>('octave'),[palette,setPalette]=useState<keyof typeof PALETTES>('turquesa');
   const [intention,setIntention]=useState(''),[action,setAction]=useState(''),[observation,setObservation]=useState(''),[interpretation,setInterpretation]=useState('');
