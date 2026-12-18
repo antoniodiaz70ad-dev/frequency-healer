@@ -1,0 +1,27 @@
+import {before,after,test} from 'node:test';
+import assert from 'node:assert/strict';
+import {startHarness,observeBrowser} from './browser-harness.mjs';
+let harness;
+before(async()=>{harness=await startHarness();},{timeout:60000});
+after(async()=>{await harness?.close();},{timeout:15000});
+test('inverse cymatics: mobile navigation, two diagonal minima, octave color independent of phase and silent', {timeout:45000},async t=>{
+ const context=await harness.browser.newContext({viewport:{width:390,height:844}});t.after(()=>context.close());await context.addInitScript(observeBrowser);
+ const page=await context.newPage();page.setDefaultTimeout(8000);
+ await page.goto(harness.origin+'/laboratorio-cimatico');
+ await page.getByRole('button',{name:'Diseño inverso y color',exact:true}).click();
+ await page.getByRole('heading',{name:'Diseña el patrón'}).waitFor();
+ await page.getByRole('button',{name:'Calcular fase óptima'}).click();
+ await page.getByRole('heading',{name:'Candidato · 0°'}).waitFor();
+ await page.getByLabel('Diagonal de mínima amplitud').selectOption('descending');
+ await page.getByRole('button',{name:'Calcular fase óptima'}).click();
+ await page.getByRole('heading',{name:'Candidato · 180°'}).waitFor();
+ await page.getByLabel('Frecuencia de referencia').selectOption('528');
+ await page.getByText('516.4 nm · RGB aproximado',{exact:true}).waitFor();
+ await page.getByLabel('Modo',{exact:true}).selectOption('neutral');
+ await page.getByText('Gris neutro',{exact:true}).last().waitFor();
+ assert.ok(await page.getByRole('heading',{name:'Candidato · 180°'}).isVisible());
+ assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.getByRole('button',{name:'Placas y membranas',exact:true}).click();
+ await page.getByRole('heading',{name:'Laboratorio de Resonancia'}).waitFor();
+});
