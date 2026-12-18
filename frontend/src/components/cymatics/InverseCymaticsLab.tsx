@@ -57,7 +57,7 @@ export default function InverseCymaticsLab({navigation}:{navigation:ReactNode}){
       <h2>Laboratorio de color</h2><p>El color perceptual es independiente del cálculo de la placa. No cambia su fase, frecuencia ni residuo.</p>
       <div className={styles.fields}>
         <label>Frecuencia de referencia<select value={colorHz} onChange={e=>setColorHz(Number(e.currentTarget.value))}><option value={INVERSE_HZ}>Placa · {INVERSE_HZ.toFixed(2)} Hz</option>{FREQUENCIES.map(h=> <option key={h} value={h}>{h} Hz</option>)}</select></label>
-        <label>Modo<select value={colorMode} onChange={e=>setColorMode(e.currentTarget.value as typeof colorMode)}><option value="octave">Correspondencia por octavas</option><option value="personal">Color personal</option><option value="neutral">Gris neutro</option></select></label>
+        <label>Modo<select aria-label="Modo de color" value={colorMode} onChange={e=>setColorMode(e.currentTarget.value as typeof colorMode)}><option value="octave">Correspondencia por octavas</option><option value="personal">Color personal</option><option value="neutral">Gris neutro</option></select></label>
         {colorMode==='personal'&&<label>Paleta<select value={palette} onChange={e=>setPalette(e.currentTarget.value as typeof palette)}>{Object.keys(PALETTES).map(p=><option key={p} value={p}>{p}</option>)}</select></label>}
       </div>
       <div role="img" aria-label="Muestra cromática estática" style={{height:80,background:color,borderRadius:10,border:'1px solid var(--fh-border)'}}/>
