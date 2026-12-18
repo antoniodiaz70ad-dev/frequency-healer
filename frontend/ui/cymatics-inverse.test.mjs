@@ -17,8 +17,8 @@ test('inverse cymatics: mobile navigation, two diagonal minima, octave color ind
  await page.getByRole('heading',{name:'Candidato · 180°'}).waitFor();
  await page.getByLabel('Frecuencia de referencia').selectOption('528');
  await page.getByText('516.4 nm · RGB aproximado',{exact:true}).waitFor();
- await page.getByLabel('Modo',{exact:true}).selectOption('neutral');
- await page.getByText('Gris neutro',{exact:true}).last().waitFor();
+ await page.getByRole('combobox',{name:'Modo de color',exact:true}).selectOption('neutral');
+ await page.locator('output').filter({hasText:/^Gris neutro$/}).waitFor();
  assert.ok(await page.getByRole('heading',{name:'Candidato · 180°'}).isVisible());
  assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
