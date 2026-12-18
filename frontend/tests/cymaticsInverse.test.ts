@@ -19,3 +19,15 @@ test('octave families preserve wavelength and reject invalid inputs',()=>{
   assert.equal(octaveColor(639).nm.toFixed(1),'426.7');
   assert.throws(()=>octaveColor(0));assert.throws(()=>octaveColor(Infinity));
 });
+test('complex displacement and frequency/amplitude changes affect the field',()=>{
+  const m=createInverseModel(),complex=m.complexField(90),mag=m.field(90);
+  assert.ok(complex.amplitudes.every((v,i)=>Math.abs(v-mag[i])<1e-6));
+  assert.ok(complex.real.some(x=>Math.abs(x)>.001));
+  assert.ok(complex.imag.some(x=>Math.abs(x)>.001));
+  const moved=createInverseModel(240,1).field(90);
+  assert.ok(moved.some((v,i)=>Math.abs(v-mag[i])>.1));
+  const single=createInverseModel(INVERSE_HZ,0);
+  assert.deepEqual(single.field(0),single.field(180));
+  assert.throws(()=>createInverseModel(0));
+  assert.throws(()=>createInverseModel(118,-1));
+});
