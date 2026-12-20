@@ -62,3 +62,89 @@ export function octaveColor(hz:number){
   const css='rgb('+[r,g,b].map(v=>Math.round(255*Math.pow(Math.max(0,v*factor),.8))).join(',')+')';
   return {hz,octaves,opticalHz,nm,css};
 }
+
+// Normalized positions on the simulated plate. Paths never join across pen lifts.
+export type Point = [number, number];
+export type Drawing = Point[][];
+export const templates = ['Círculo','Triángulo','Cuadrado','Estrella','Flor','Espiral'] as const;
+export function template(name:string):Drawing {
+  if (!templates.some(v=>v===name)) throw new Error('Figura desconocida');
+  const sides = name==='Triángulo'?3:name==='Cuadrado'?4:name==='Estrella'?10:160;
+  const flower=name==='Flor', spiral=name==='Espiral';
+  return Array.from({length:flower?6:1},(_,k)=>{
+    const a=k*Math.PI/3;
+    const cx=.5+(flower?.2*Math.cos(a):0),cy=.5+(flower?.2*Math.sin(a):0);
+    return Array.from({length:sides+1},(_,i):Point=>{
+      const t=i/sides;
+      const theta=(spiral?6:2)*Math.PI*t-(sides===4?Math.PI/4:Math.PI/2);
+      const r=flower?.2:spiral?.025+.4*t:name==='Estrella'&&i%2?.19:.41;
+      return [cx+r*Math.cos(theta),cy+r*Math.sin(theta)];
+    });
+  });
+}
+export function sampleDrawing(paths:Drawing):Point[] {
+  let length=0;
+  const segments:{a:Point;b:Point;from:number;to:number}[]=[];
+  for(const path of paths){
+    for(let i=0;i<path.length;i++){
+      const b=path[i];
+      if(!Array.isArray(b)||b.length!==2||b.some(v=>!Number.isFinite(v)||v<0||v>1))throw Error('Trazo inválido');
+      if(i===0)continue;
+      const a=path[i-1],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(d>0){segments.push({a,b,from:length,to:length+d});length+=d;}
+    }
+  }
+  if(length<.04)return [];
+  let j=0;
+  const count=Math.min(640,Math.max(96,Math.ceil(length*160)));
+  return Array.from({length:count},(_,i):Point=>{
+    const position=length*(i+.5)/count;
+    while(segments[j].to<position)j++;
+    const {a,b,from,to}=segments[j],u=(position-from)/(to-from);
+    return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+  });
+}
+// Midpoint quadrature over the plate resolves the five retained sine modes.
+const plateSamples=Array.from({length:121},(_,i):Point=>[(i%11+.5)/11,(Math.floor(i/11)+.5)/11]);
+export function drawingMetric(points:Point[],hz:number){
+  if(!points.length||!Number.isFinite(hz)||hz<40||hz>500)throw Error('Revisa tu trazo y la frecuencia');
+  const basis=buildBasis(hz,1);
+  function integrate(coords:Point[]){
+    let first=0,second=0,cosine=0,sine=0;
+    for(const [x,y] of coords){
+      const [a,b,c,d]=basis(x,y);
+      first+=a*a+b*b;second+=c*c+d*d;cosine+=a*c+b*d;sine+=b*c-a*d;
+    }
+    return (amp:number,x:number,y:number)=>(first+amp*amp*second+2*(x*cosine+y*sine))/coords.length;
+  }
+  const line=integrate(points),plate=integrate(plateSamples);
+  return (amp:number,deg:number)=>{
+    const theta=deg*Math.PI/180,x=amp*Math.cos(theta),y=amp*Math.sin(theta);
+    return Math.sqrt(Math.max(0,line(amp,x,y))/plate(amp,x,y));
+  };
+}
+export function fitDrawing(points:Point[],hz:number,amplitude:number,degrees:number){
+  const start=drawingMetric(points,hz);
+  let best={hz,amplitude,degrees,residual:start(amplitude,degrees)};
+  function scan(f:number,step:number,center=180,span=180){
+    const score=drawingMetric(points,f);
+    for(let i=0;i<=40;i++)for(let d=center-span;d<=center+span;d+=step){
+      const phase=(d+360)%360,r=score(i/20,phase);
+      if(r<best.residual)best={hz:f,amplitude:i/20,degrees:phase,residual:r};
+    }
+  }
+  const frequencies=new Set([hz,INVERSE_HZ,189.71,308.28]);
+  for(let f=40;f<=500;f+=10)frequencies.add(f);
+  for(let m=1;m<=5;m++)for(let n=m;n<=5;n++){
+    const f=frequency(m,n);if(f<=500)frequencies.add(+f.toFixed(2));
+  }
+  for(const f of frequencies)scan(f,2);
+  for(const step of [1,.1,.01]){
+    const seed=best;
+    for(let i=-5;i<=5;i++){
+      const f=+(seed.hz+i*step).toFixed(2);
+      if(f>=40&&f<=500)scan(f,1,seed.degrees,5);
+    }
+  }
+  return best;
+}
