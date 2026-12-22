@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {COUNT,DEFAULT_CONFIG,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
+import {COUNT,DEFAULT_CONFIG,createQualiaStepper,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
 
 test('deterministic 144-phase model; positive global coupling increases order for test seed',()=>{
   const base=simulateQualia(DEFAULT_CONFIG),coupled=simulateQualia({...DEFAULT_CONFIG,coupling:3});
@@ -38,4 +38,17 @@ test('export preserves conditions, timings, raw notes, partial indicators and de
   assert.equal(summarizeTrials([]).every(r=>r.meanClarityChange===null),true);
   assert.throws(()=>exportQualiaSession('x',seed,[{...row,trial:comparisonPlan(seed)[1]}],now));
   assert.throws(()=>validateRatings({clarity:11,valence:0,activation:0}));
+});
+
+test('incremental motion reproduces exact static calculation for global/local and stops at target',()=>{
+  for(const topology of ['local','global'] as const)for(const coupling of [-2,0,3]){
+    const cfg={...DEFAULT_CONFIG,topology,coupling,steps:103};const integrator=createQualiaStepper(cfg);
+    const initial=integrator.snapshot();assert.equal(initial.config.steps,0);
+    const intermediate=integrator.advance(5);assert.equal(intermediate.config.steps,5);
+    assert.deepEqual(intermediate,simulateQualia({...cfg,steps:5}));
+    assert.deepEqual(integrator.advance(98),simulateQualia(cfg));
+    assert.deepEqual(integrator.advance(2),simulateQualia(cfg));
+    assert.deepEqual(initial,simulateQualia({...cfg,steps:0}));
+    assert.throws(()=>integrator.advance(-1));
+  }
 });

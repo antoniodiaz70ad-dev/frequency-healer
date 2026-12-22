@@ -1,8 +1,8 @@
 'use client';
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
 import { FHPageHeader, FHPageShell, FHSurface } from '@/components/ui/FHLayout';
 import {
-  CONDITIONS, COUNT, DEFAULT_CONFIG, N, QUALIA_VERSION, comparisonPlan, exportQualiaSession,
+  CONDITIONS, COUNT, DEFAULT_CONFIG, N, QUALIA_VERSION, comparisonPlan, createQualiaStepper, exportQualiaSession,
   mathematicalSnapshot, simulateQualia, summarizeTrials, trialConfig, validateRatings,
   type QualiaConfig, type QualiaResult, type Ratings, type Trial, type TrialRecord,
 } from '@/lib/cymatics/qualia';
@@ -11,11 +11,11 @@ import styles from './qualia.module.css';
 const neutral=():Ratings=>({clarity:5,valence:0,activation:5});
 const color=(a:number)=>'hsl('+Math.round(a*180/Math.PI)+' 48% 52%)';
 const fmt=(n:number|null)=>n===null?'—':n.toFixed(2);
-function PhaseView({result,metrics=true}:{result:QualiaResult;metrics?:boolean}){
+function PhaseView({result,metrics=true,moving=false}:{result:QualiaResult;metrics?:boolean;moving?:boolean}){
   return <>
     {metrics&&<div className={styles.metrics}>
-      <div className={styles.metric}><span>Orden global</span><output aria-label="Orden global">{result.order.toFixed(3)}</output><span>0 dispersión · 1 alineación</span></div>
-      <div className={styles.metric}><span>Afinidad local</span><output aria-label="Afinidad local">{result.localAffinity.toFixed(3)}</output><span>0 oposición · 1 alineación</span></div>
+      <div className={styles.metric}><span>Orden global</span><output aria-label="Orden global" aria-live="off">{result.order.toFixed(3)}</output><span>0 dispersión · 1 alineación</span></div>
+      <div className={styles.metric}><span>Afinidad local</span><output aria-label="Afinidad local" aria-live="off">{result.localAffinity.toFixed(3)}</output><span>0 oposición · 1 alineación</span></div>
     </div>}
     <div className={styles.visuals}>
       <figure className={styles.figure}><svg role="img" aria-label="Campo simulado de 144 fases" viewBox="0 0 144 144">
@@ -28,7 +28,129 @@ function PhaseView({result,metrics=true}:{result:QualiaResult;metrics?:boolean})
         <line x1="72" y1="72" x2={72+58*result.meanX} y2={72+58*result.meanY} stroke="#f7e2b9" strokeWidth="2"/>
       </svg><figcaption>Distribución y vector medio</figcaption></figure>
     </div>
-    <p className={styles.note}>Color = fase matemática, no longitud de onda óptica. La imagen es estática; no induce ni mide sincronía neuronal.</p>
+    <p className={styles.note}>Color = fase matemática, no longitud de onda óptica. {moving?'Evolución simulada de las fases.':'Imagen estática.'} No mide sincronía neuronal.</p>
+  </>;
+}
+
+type ToneGraph={context:AudioContext;oscillator:OscillatorNode;gain:GainNode};
+function disposeTone(graph:ToneGraph|null){
+  if(!graph)return;
+  try{graph.oscillator.stop();}catch{/* May already have ended. */}
+  graph.oscillator.disconnect();graph.gain.disconnect();
+  if(graph.context.state!=='closed')void graph.context.close().catch(()=>undefined);
+}
+function TonePanel({order}:{order:number}){
+  const [frequency,setFrequency]=useState(528),[level,setLevel]=useState(3);
+  const [mapping,setMapping]=useState<'fixed'|'order'>('fixed');
+  const [state,setState]=useState<'off'|'starting'|'on'>('off'),[error,setError]=useState('');
+  const graph=useRef<ToneGraph|null>(null);
+  const gainValue=level/100*(mapping==='order'?.2+.8*order:1);
+  const stop=useCallback(()=>{
+    const current=graph.current;graph.current=null;disposeTone(current);setState('off');
+  },[]);
+  useEffect(()=>{
+    const hide=()=>{if(document.hidden)stop();};
+    document.addEventListener('visibilitychange',hide);
+    window.addEventListener('pagehide',stop);
+    return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);const current=graph.current;graph.current=null;disposeTone(current);};
+  },[stop]);
+  useEffect(()=>{
+    const current=graph.current;
+    if(!current||state!=='on')return;
+    current.oscillator.frequency.setTargetAtTime(frequency,current.context.currentTime,.04);
+    current.gain.gain.setTargetAtTime(gainValue,current.context.currentTime,.05);
+  },[frequency,gainValue,state]);
+  async function start(){
+    if(graph.current)return;
+    setError('');setState('starting');
+    let context:AudioContext|undefined,attempt:ToneGraph|undefined;
+    try{
+      const AudioCtor=window.AudioContext??(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+      if(!AudioCtor)throw new Error('Audio no disponible en este navegador.');
+      context=new AudioCtor();
+      const oscillator=context.createOscillator(),gain=context.createGain();
+      oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,context.currentTime);
+      gain.gain.setValueAtTime(0,context.currentTime);
+      oscillator.connect(gain);gain.connect(context.destination);
+      const current={context,oscillator,gain};attempt=current;graph.current=current;
+      oscillator.onended=()=>{if(graph.current===current)stop();};
+      await context.resume();
+      if(graph.current!==current)return;
+      if(context.state!=='running')throw new Error('El audio no se pudo activar. Vuelve a pulsar.');
+      oscillator.start();oscillator.stop(context.currentTime+60);
+      gain.gain.setTargetAtTime(gainValue,context.currentTime,.05);
+      setState('on');
+    }catch(e){
+      if(attempt&&graph.current!==attempt)return;
+      const current=graph.current;
+      if(current?.context===context){graph.current=null;disposeTone(current);}
+      else if(context&&context.state!=='closed')void context.close().catch(()=>undefined);
+      setState('off');setError(e instanceof Error?e.message:'No se pudo iniciar el sonido.');
+    }
+  }
+  const path=Array.from({length:181},(_,i)=> {
+    const y=50-38*(gainValue/.1)*Math.sin(2*Math.PI*frequency*(i/180)*.01);
+    return (i===0?'M':'L')+(8+i*1.6).toFixed(1)+' '+y.toFixed(2);
+  }).join(' ');
+  return <section id="qualia-tone" className={styles.tone}>
+    <h3>Onda y sonido</h3>
+    <p className={styles.note}>Tono sinusoidal generado localmente; cambia los Hz y observa la onda de 10 ms. El modo orden convierte la métrica simulada en volumen, no en una frecuencia cerebral.</p>
+    <figure className={styles.figure}><svg role="img" aria-label="Forma de onda sonora calculada" viewBox="0 0 304 100">
+      <path d="M8 50H296 M8 12V88 M152 12V88 M296 12V88" stroke="#35434c" strokeDasharray="3 5" fill="none"/>
+      <path d={path} stroke="#8be4d7" strokeWidth="2" fill="none"/>
+      <text x="8" y="96" fontSize="9" fill="#a1b2be">0 ms</text><text x="269" y="96" fontSize="9" fill="#a1b2be">10 ms</text>
+    </svg><figcaption>Señal teórica · {frequency} Hz · no es medición de micrófono.</figcaption></figure>
+    <div className={styles.actions}>{[220,432,528,639,852].map(hz=><button type="button" key={hz} aria-pressed={frequency===hz} onClick={()=>setFrequency(hz)}>{hz} Hz</button>)}</div>
+    <label>Frecuencia audible · {frequency} Hz<input aria-label="Frecuencia audible" type="range" min={110} max={1000} step={1} value={frequency} onChange={e=>setFrequency(Number(e.currentTarget.value))}/></label>
+    <label>Volumen digital · {level}%<input aria-label="Volumen digital" type="range" min={0} max={10} step={1} value={level} onChange={e=>setLevel(Number(e.currentTarget.value))}/></label>
+    <label>Sonificación<select aria-label="Sonificación" value={mapping} onChange={e=>setMapping(e.currentTarget.value as 'fixed'|'order')}><option value="fixed">Tono fijo</option><option value="order">Orden global → volumen</option></select></label>
+    <div className={styles.actions}><button type="button" className={styles.primary} disabled={state!=='off'} onClick={start}>Reproducir sonido</button><button type="button" disabled={state==='off'} onClick={stop}>Detener sonido</button></div>
+    <p role="status">{error|| (state==='on'?'Sonido activo · máximo 60 s':state==='starting'?'Activando sonido…':'Sonido apagado')}</p>
+    <p className={styles.note}>Empieza con el volumen bajo de tu dispositivo. El nivel digital no mide decibelios. El sonido se detiene al salir o poner la página en segundo plano.</p>
+  </section>;
+}
+function PhaseExplorer({result}:{result:QualiaResult}){
+  const [frame,setFrame]=useState<QualiaResult|null>(null);
+  const [running,setRunning]=useState(false),[speed,setSpeed]=useState(1);
+  const stepper=useRef<ReturnType<typeof createQualiaStepper>|null>(null);
+  const display=frame??result,limit=result.config.steps;
+  useEffect(()=>{
+    if(!running)return;
+    const timer=window.setInterval(()=>{
+      const current=stepper.current;if(!current)return;
+      const next=current.advance(2*speed);
+      setFrame(next);
+      if(next.config.steps>=limit)setRunning(false);
+    },50);
+    const hide=()=>{if(document.hidden)setRunning(false);};
+    document.addEventListener('visibilitychange',hide);
+    return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',hide);};
+  },[running,speed,limit]);
+  function play(){
+    if(!stepper.current||!frame||frame.config.steps>=limit){
+      stepper.current=createQualiaStepper(result.config);setFrame(stepper.current.snapshot());
+    }
+    setRunning(true);
+  }
+  function reset(){setRunning(false);stepper.current=null;setFrame(null);}
+  const projected=display.phases.slice(0,N).map((p,i)=>(i===0?'M':'L')+(8+i*288/(N-1)).toFixed(2)+' '+(50-36*Math.sin(p)).toFixed(2)).join(' ');
+  return <>
+    <h2>Geometría emergente en movimiento</h2><a className={styles.toneLink} href="#qualia-tone">Ir a onda y sonido ↓</a>
+    <div className={styles.actions}>
+      <button type="button" className={styles.primary} disabled={running||limit===0} onClick={play}>{frame&&frame.config.steps<limit?'Continuar movimiento':'Animar desde el inicio'}</button>
+      <button type="button" disabled={!running} onClick={()=>setRunning(false)}>Pausar movimiento</button>
+      <button type="button" disabled={!frame} onClick={reset}>Ver resultado fijo</button>
+    </div>
+    <label>Velocidad del modelo<select aria-label="Velocidad del modelo" value={speed} onChange={e=>setSpeed(Number(e.currentTarget.value))}><option value={.5}>0,5×</option><option value={1}>1×</option><option value={2}>2×</option></select></label>
+    <div className={styles.progress}><progress aria-label="Avance de simulación" max={Math.max(1,limit)} value={display.config.steps}/><span data-testid="qualia-step">{display.config.steps} / {limit} pasos</span></div>
+    <PhaseView result={display} moving={!!frame}/>
+    <figure className={styles.figure}><svg role="img" aria-label="Proyección espacial de fase" viewBox="0 0 304 100">
+      <path d="M8 50H296" stroke="#35434c" strokeDasharray="3 5"/>
+      <path d={projected} stroke="#f7d5a0" strokeWidth="2.5" fill="none" strokeLinejoin="round"/>
+      {display.phases.slice(0,N).map((p,i)=><circle key={i} cx={8+i*288/(N-1)} cy={50-36*Math.sin(p)} r="3" fill={color(p)}/>)}
+    </svg><figcaption>Proyección senoidal de las 12 fases de la primera fila. Eje horizontal: posición, no tiempo ni Hz.</figcaption></figure>
+    <p className={styles.note}>Cada paso integra el mismo modelo de Kuramoto; el orden global y la afinidad local se recalculan. El movimiento requiere pulsar Animar y termina al alcanzar los pasos elegidos.</p>
+    <TonePanel order={display.order}/>
   </>;
 }
 function RatingFields({value,onChange,label}:{value:Ratings;onChange:(v:Ratings)=>void;label:string}){
@@ -97,12 +219,12 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
   const protectNavigation=dirty&&Boolean(navigation);
   function goMode(next:'explore'|'compare'){setMode(next);setMessage('');}
   return <FHPageShell width="wide" className={styles.lab}>
-    <FHPageHeader eyebrow="EXPERIMENTO · QUALIA" title="Qualia Lab" description="Investiga cómo el acoplamiento organiza fases y compara tus observaciones. Sin audio, destellos ni afirmaciones clínicas."/>
+    <FHPageHeader eyebrow="EXPERIMENTO · QUALIA" title="Qualia Lab" description="Explora fases en movimiento y ondas audibles; compara tus observaciones en un modo independiente."/>
     {protectNavigation?<div className={styles.alert}>Conserva la comparación en curso en esta área. Exporta antes de cambiar de laboratorio; no hay guardado automático.</div>:navigation}
     <div className={styles.actions}><button type="button" aria-pressed={mode==='explore'} disabled={!!active} onClick={()=>goMode('explore')}>Explorar osciladores</button><button type="button" aria-pressed={mode==='compare'} onClick={()=>goMode('compare')}>Comparar condiciones</button></div>
-    {mode==='explore'?<div className={styles.grid}>
+    {mode==='explore'?<><div className={styles.actions}><button type="button" onClick={()=>preset(0,'global')}>Independientes</button><button type="button" onClick={()=>preset(2,'local')}>Vecindad</button><button type="button" onClick={()=>preset(3,'global')}>Acoplados</button></div><div className={styles.grid}>
       <FHSurface className={styles.panel}><h2>Parámetros del modelo</h2><p className={styles.note}>{COUNT} osciladores de Kuramoto · unidades simuladas.</p>
-        <div className={styles.actions}><button type="button" onClick={()=>preset(0,'global')}>Independientes</button><button type="button" onClick={()=>preset(2,'local')}>Vecindad</button><button type="button" onClick={()=>preset(3,'global')}>Acoplados</button></div>
+        
         <label>Conectividad<select value={config.topology} onChange={e=>setConfig({...config,topology:e.currentTarget.value as QualiaConfig['topology']})}><option value="global">Global · todos con todos</option><option value="local">Local · cuatro vecinos periódicos</option></select></label>
         <label>Acoplamiento K · {config.coupling.toFixed(1)}<input aria-label="Acoplamiento K" type="range" min={-2} max={4} step={.1} value={config.coupling} onChange={e=>setConfig({...config,coupling:Number(e.currentTarget.value)})}/></label>
         <label>Dispersión de frecuencias · {config.spread.toFixed(2)}<input aria-label="Dispersión de frecuencias" type="range" min={0} max={2} step={.05} value={config.spread} onChange={e=>setConfig({...config,spread:Number(e.currentTarget.value)})}/></label>
@@ -111,9 +233,9 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
         <div className={styles.actions}><button type="button" className={styles.primary} onClick={calculate}>Calcular patrón</button><button type="button" onClick={()=>{setConfig({...DEFAULT_CONFIG});setResult(simulateQualia(DEFAULT_CONFIG));setMessage('Restaurado.');}}>Restaurar</button></div>
         <p role="status">{stale?'Parámetros pendientes: la imagen corresponde al último cálculo.':message}</p>
       </FHSurface>
-      <FHSurface className={styles.panel}><h2>Geometría emergente</h2><PhaseView result={result}/><p className={styles.note}>El orden global representa la longitud del vector medio de las fases; la afinidad local resume la similitud entre vecinos. Son métricas del modelo, no puntuaciones personales.</p></FHSurface>
-    </div>:<div className={styles.stack}>
-      <FHSurface className={styles.panel}><h2>Comparación personal</h2><p>Seis observaciones: dos bloques con reposo, patrón independiente y patrón acoplado en orden aleatorio. Registra antes de ver y mantiene una exposición de aproximadamente 60 segundos. Los nombres se ocultan hasta revisar y exportar, pero las imágenes son distinguibles: no es un ensayo ciego.</p>
+      <FHSurface className={styles.panel+' '+styles.visualPanel}><PhaseExplorer key={JSON.stringify(result.config)} result={result}/></FHSurface>
+    </div></>:<div className={styles.stack}>
+      <FHSurface className={styles.panel}><h2>Comparación personal</h2><p>Sin movimiento ni sonido. Seis observaciones: dos bloques con reposo, patrón independiente y patrón acoplado en orden aleatorio. Registra antes de ver y mantiene una exposición de aproximadamente 60 segundos. Los nombres se ocultan hasta revisar y exportar, pero las imágenes son distinguibles: no es un ensayo ciego.</p>
         {!session?<button type="button" className={styles.primary} onClick={begin}>Preparar comparación</button>:<>
         <p><strong>{records.length} de {session.plan.length} observaciones registradas</strong></p>
         {!complete&&!revealed&&!active&&<>
@@ -143,7 +265,7 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
       </FHSurface>
     </div>}
     <FHSurface className={styles.panel}><h2>Marco de investigación y límites</h2><p>Modelo original de fase basado en la idea de osciladores acoplados. La sincronización visual no equivale a sincronización cerebral; no convierte Hz acústicos en color ni prueba influencia de la intención sobre objetos externos.</p>
-      <details className={styles.sources}><summary>Fuentes y siguientes experimentos</summary><ul><li><a href="https://qri.org/blog/coupling-kernels-consciousness" target="_blank" rel="noreferrer">QRI: mecanismos de acoplamiento (hipótesis)</a></li><li><a href="https://heart.qri.org/retreats/2026-tepoz/andres-gomez-emilsson/retreat-report.html" target="_blank" rel="noreferrer">QRI: informe exploratorio Tepoztlán 2026</a></li><li><a href="https://doi.org/10.1038/s41586-023-06098-1" target="_blank" rel="noreferrer">Pang et al. (2023): geometría y actividad cerebral</a></li></ul><p>Versión del motor: {QUALIA_VERSION}. Sin conexión a servicios externos salvo enlaces voluntarios. Sin audio ni animación automática.</p></details>
+      <details className={styles.sources}><summary>Fuentes y siguientes experimentos</summary><ul><li><a href="https://qri.org/blog/coupling-kernels-consciousness" target="_blank" rel="noreferrer">QRI: mecanismos de acoplamiento (hipótesis)</a></li><li><a href="https://heart.qri.org/retreats/2026-tepoz/andres-gomez-emilsson/retreat-report.html" target="_blank" rel="noreferrer">QRI: informe exploratorio Tepoztlán 2026</a></li><li><a href="https://doi.org/10.1038/s41586-023-06098-1" target="_blank" rel="noreferrer">Pang et al. (2023): geometría y actividad cerebral</a></li></ul><p>Versión del motor: {QUALIA_VERSION}. Sin conexión a servicios externos salvo enlaces voluntarios. Movimiento y audio opcionales solo en exploración. Comparación estática y silenciosa.</p></details>
     </FHSurface>
   </FHPageShell>;
 }

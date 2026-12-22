@@ -32,21 +32,35 @@ function mean(phases:readonly number[]) {
   for(const phase of phases){x+=Math.cos(phase);y+=Math.sin(phase);}
   return {x:x/COUNT,y:y/COUNT};
 }
-export function simulateQualia(config:QualiaConfig):QualiaResult {
+// Incremental integration shares the exact arithmetic of the static comparison.
+export function createQualiaStepper(config:QualiaConfig) {
   const c=validateConfig(config),rand=random(c.seed);
-  let phases=Array.from({length:COUNT},()=>rand()*TAU);
+  let phases=Array.from({length:COUNT},()=>rand()*TAU),completed=0;
   const frequencies=Array.from({length:COUNT},()=>(rand()-.5)*2*c.spread);
-  for(let t=0;t<c.steps;t++){
+  function snapshot():QualiaResult {
     const m=mean(phases);
-    phases=phases.map((a,i)=>{
-      const interaction=c.topology==='global'?m.y*Math.cos(a)-m.x*Math.sin(a):neighbors[i].reduce((s,j)=>s+Math.sin(phases[j]-a),0)/4;
-      return wrap(a+DT*(frequencies[i]+c.coupling*interaction));
-    });
+    let local=0;
+    for(let i=0;i<COUNT;i++)for(const j of neighbors[i])local+=(1+Math.cos(phases[j]-phases[i]))/2;
+    return {config:{...c,steps:completed},phases:[...phases],order:Math.min(1,Math.hypot(m.x,m.y)),localAffinity:Math.min(1,Math.max(0,local/(COUNT*4))),meanX:m.x,meanY:m.y};
   }
-  const m=mean(phases);
-  let local=0;
-  for(let i=0;i<COUNT;i++)for(const j of neighbors[i])local+=(1+Math.cos(phases[j]-phases[i]))/2;
-  return {config:c,phases,order:Math.min(1,Math.hypot(m.x,m.y)),localAffinity:Math.min(1,Math.max(0,local/(COUNT*4))),meanX:m.x,meanY:m.y};
+  return {
+    snapshot,
+    advance(steps:number):QualiaResult {
+      if(!Number.isSafeInteger(steps)||steps<0||steps>800)throw new Error('Avance fuera de rango.');
+      const target=Math.min(c.steps,completed+steps);
+      for(;completed<target;completed++){
+        const m=mean(phases);
+        phases=phases.map((a,i)=>{
+          const interaction=c.topology==='global'?m.y*Math.cos(a)-m.x*Math.sin(a):neighbors[i].reduce((s,j)=>s+Math.sin(phases[j]-a),0)/4;
+          return wrap(a+DT*(frequencies[i]+c.coupling*interaction));
+        });
+      }
+      return snapshot();
+    },
+  };
+}
+export function simulateQualia(config:QualiaConfig):QualiaResult {
+  return createQualiaStepper(config).advance(config.steps);
 }
 export function comparisonPlan(seed:number):Trial[]{
   if(!Number.isSafeInteger(seed)||!finite(seed,1,999999))throw new Error('Semilla de comparación inválida.');

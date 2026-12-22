@@ -1,6 +1,6 @@
 import {before,after,test} from 'node:test';
 import assert from 'node:assert/strict';
-import {startHarness,observeBrowser} from './browser-harness.mjs';
+import {startHarness,observeBrowser,eventually} from './browser-harness.mjs';
 let harness;
 before(async()=>{harness=await startHarness();},{timeout:60000});
 after(async()=>{await harness?.close();},{timeout:15000});
@@ -35,4 +35,37 @@ test('Qualia mobile: existing navigation, deterministic model, six observations 
   assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
   await page.getByRole('button',{name:'Diseño inverso y color',exact:true}).click();
   await page.getByRole('heading',{name:'Diseña el patrón',exact:true}).waitFor();
+});
+
+test('Qualia mobile exploration: advancing phases, pause, audible tone and cleanup on comparison',{timeout:60000},async t=>{
+  const context=await harness.browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  t.after(()=>context.close());await context.addInitScript(observeBrowser);
+  const page=await context.newPage();page.setDefaultTimeout(8000);
+  await page.goto(harness.origin+'/laboratorio-cimatico?area=qualia');
+  const snap=()=>page.evaluate(()=>window.__fhUI.snapshot());
+  const step=()=>page.getByTestId('qualia-step').textContent();
+  assert.equal((await snap()).contexts.length,0);
+  await page.getByRole('button',{name:'Acoplados',exact:true}).click();
+  await page.getByRole('button',{name:'Animar desde el inicio',exact:true}).click();
+  await eventually(async()=>assert.ok(parseInt(await step(),10)>0&&parseInt(await step(),10)<500));
+  await page.getByRole('button',{name:'Pausar movimiento',exact:true}).click();
+  const paused=await step();await new Promise(r=>setTimeout(r,150));assert.equal(await step(),paused);
+  await page.getByRole('button',{name:'Continuar movimiento',exact:true}).click();
+  await eventually(async()=>assert.ok(parseInt(await step(),10)>parseInt(paused,10)));
+  await page.getByRole('button',{name:'Pausar movimiento',exact:true}).click();
+  await page.getByRole('button',{name:'Ver resultado fijo',exact:true}).click();
+  assert.match(await step(),/^500/);
+  await page.getByRole('button',{name:'432 Hz',exact:true}).click();
+  await page.getByRole('button',{name:'Reproducir sonido',exact:true}).click();
+  await eventually(async()=>{const a=(await snap()).contexts[0];assert.equal(a.state,'running');assert.ok(a.oscillators[0].frequencies.includes(432));assert.equal(a.oscillators[0].starts.length,1);});
+  await page.getByRole('button',{name:'528 Hz',exact:true}).click();
+  await eventually(async()=>assert.ok((await snap()).contexts[0].oscillators[0].frequencies.includes(528)));
+  await page.getByRole('button',{name:'Detener sonido',exact:true}).click();
+  await eventually(async()=>assert.equal((await snap()).contexts[0].state,'closed'));
+  await page.getByRole('button',{name:'Reproducir sonido',exact:true}).click();
+  await eventually(async()=>assert.equal((await snap()).contexts[1].state,'running'));
+  await page.getByRole('button',{name:'Comparar condiciones',exact:true}).click();
+  await eventually(async()=>assert.equal((await snap()).contexts[1].state,'closed'));
+  assert.equal(await page.getByRole('button',{name:'Reproducir sonido',exact:true}).count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
