@@ -1,0 +1,41 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {COUNT,DEFAULT_CONFIG,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
+
+test('deterministic 144-phase model; positive global coupling increases order for test seed',()=>{
+  const base=simulateQualia(DEFAULT_CONFIG),coupled=simulateQualia({...DEFAULT_CONFIG,coupling:3});
+  assert.equal(base.phases.length,COUNT);
+  assert.deepEqual(coupled,simulateQualia({...DEFAULT_CONFIG,coupling:3}));
+  assert.ok(base.order<.1);
+  assert.ok(coupled.order>.98);
+  assert.ok(coupled.localAffinity>.98);
+});
+test('local, repulsive and zero-step calculations remain finite and bounded',()=>{
+  for(const topology of ['local','global'] as const)for(const coupling of [-2,0,4]){
+    const v=simulateQualia({...DEFAULT_CONFIG,coupling,topology,steps:800,spread:2});
+    assert.ok(v.phases.every(p=>Number.isFinite(p)&&p>=0&&p<Math.PI*2));
+    assert.ok(v.order>=0&&v.order<=1&&v.localAffinity>=0&&v.localAffinity<=1);
+  }
+  const initial=simulateQualia({...DEFAULT_CONFIG,steps:0});
+  assert.deepEqual(initial.phases,simulateQualia({...DEFAULT_CONFIG,steps:0,coupling:4}).phases);
+  for(const c of [{seed:0},{seed:NaN},{coupling:Infinity},{spread:-1},{steps:801},{steps:1.2}])assert.throws(()=>validateConfig({...DEFAULT_CONFIG,...c}));
+});
+test('balanced reproducible two-block design with matched stimulus seeds',()=>{
+  const plan=comparisonPlan(123);
+  assert.deepEqual(plan,comparisonPlan(123));
+  assert.equal(plan.length,6);
+  for(let i=0;i<6;i+=3){const block=plan.slice(i,i+3);assert.equal(new Set(block.map(x=>x.condition)).size,3);assert.equal(new Set(block.map(x=>x.seed)).size,1);}
+  assert.equal(trialConfig(plan.find(t=>t.condition==='rest')!),null);
+  assert.throws(()=>comparisonPlan(0));
+});
+test('export preserves conditions, timings, raw notes, partial indicators and descriptive averages',()=>{
+  const seed=123,trial=comparisonPlan(seed)[0],c=trialConfig(trial),now='2026-12-22T10:00:00.000Z';
+  const row:TrialRecord={trial,startedAt:now,endedAt:'2026-12-22T10:01:00.000Z',elapsedMs:60000,before:{clarity:4,valence:0,activation:5},after:{clarity:7,valence:1,activation:4},expectation:'predicción',intention:'intención',observation:'observado',interpretation:'hipótesis',action:'acción',outcome:'pendiente',result:mathematicalSnapshot(c?simulateQualia(c):null)};
+  const exported=exportQualiaSession('test-only',seed,[row],now);
+  assert.equal(exported.complete,false);assert.equal(exported.records[0].observation,'observado');
+  assert.equal(exported.summary.find(r=>r.condition===trial.condition)?.meanClarityChange,3);
+  assert.equal(exported.summary.filter(r=>r.n===0).length,2);
+  assert.equal(summarizeTrials([]).every(r=>r.meanClarityChange===null),true);
+  assert.throws(()=>exportQualiaSession('x',seed,[{...row,trial:comparisonPlan(seed)[1]}],now));
+  assert.throws(()=>validateRatings({clarity:11,valence:0,activation:0}));
+});
