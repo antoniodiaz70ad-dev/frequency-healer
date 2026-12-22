@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {COUNT,DEFAULT_CONFIG,createQualiaStepper,qualiaDiagnosticWav,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
+import {COUNT,DEFAULT_CONFIG,createQualiaStepper,qualiaDiagnosticWav,atlasCandidates,exportAtlasRecord,validateAtlasBaseline,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
 
 test('deterministic 144-phase model; positive global coupling increases order for test seed',()=>{
   const base=simulateQualia(DEFAULT_CONFIG),coupled=simulateQualia({...DEFAULT_CONFIG,coupling:3});
@@ -62,4 +62,29 @@ test('WAV diagnostic is valid 44.1 kHz signed PCM, non-silent and limited, with 
   let peak=0,crossings=0,previous=0;for(let i=0;i<44100*3;i++){const sample=v.getInt16(44+2*i,true);peak=Math.max(peak,Math.abs(sample));if(i>=44100&&i<88200&&previous<=0&&sample>0)crossings++;previous=sample;}
   assert.ok(peak>3900&&peak<=3933);assert.ok(Math.abs(crossings-528)<=1);assert.equal(v.getInt16(44,true),0);assert.equal(v.getInt16(v.byteLength-2,true),0);
   assert.throws(()=>qualiaDiagnosticWav(5000));
+});
+
+test('Atlas candidates are reproducible, unlabelled by states, distinct and share one seed',()=>{
+  const c=atlasCandidates(777);assert.deepEqual(c,atlasCandidates(777));
+  assert.deepEqual(c.map(x=>x.id),['A','B','C']);
+  assert.equal(new Set(c.map(x=>x.config.seed)).size,1);
+  assert.equal(new Set(c.map(x=>x.config.coupling)).size,3);
+  assert.throws(()=>atlasCandidates(0));
+});
+test('Atlas preserves prior description, all candidate assessments, exact adjusted frame and no-match outcome',()=>{
+  const seed=777,c=atlasCandidates(seed),now='2026-12-22T14:00:00.000Z',later='2026-12-22T14:01:00.000Z';
+  const baseline={source:'ahora' as const,capturedAt:now,label:'Prueba',texture:'Irregular y suave',ratings:{clarity:6,valence:0,activation:4}};
+  const assessments=c.map((x,i)=>({candidateId:x.id,similarity:i+3,shownSteps:200,speed:1}));
+  const chosen={candidateId:c[0].id,config:{...c[0].config,coupling:1.5},shownSteps:75,speed:.5,similarity:8,notes:'aproximación'};
+  const record=exportAtlasRecord('fixture',seed,baseline,assessments,chosen,later);
+  assert.equal(record.recordType,'qualia-atlas');assert.deepEqual(record.baseline,baseline);
+  assert.equal(record.assessments.length,3);assert.equal(record.match?.similarity,8);
+  assert.deepEqual(record.match?.mathematicalSnapshot,mathematicalSnapshot(simulateQualia({...chosen.config,steps:75})));
+  const none=exportAtlasRecord('fixture',seed,baseline,assessments,{candidateId:null,similarity:0,notes:'Ninguno'},later);
+  assert.equal(none.match,null);assert.equal(none.assessments.length,3);
+  assert.throws(()=>validateAtlasBaseline({...baseline,texture:'  '}));
+  assert.throws(()=>exportAtlasRecord('fixture',seed,baseline,assessments.slice(0,2),chosen,later));
+  assert.throws(()=>exportAtlasRecord('fixture',seed,baseline,[assessments[0],assessments[0],assessments[1]],chosen,later));
+  assert.throws(()=>exportAtlasRecord('fixture',seed,baseline,assessments,{...chosen,shownSteps:501},later));
+  assert.throws(()=>exportAtlasRecord('fixture',seed,baseline,assessments,{...chosen,config:{...chosen.config,seed:chosen.config.seed+1}},later));
 });

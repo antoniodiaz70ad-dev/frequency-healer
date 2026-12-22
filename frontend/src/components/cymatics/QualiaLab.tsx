@@ -7,6 +7,7 @@ import {
   type QualiaConfig, type QualiaResult, type Ratings, type Trial, type TrialRecord,
 } from '@/lib/cymatics/qualia';
 import styles from './qualia.module.css';
+import QualiaAtlas from './QualiaAtlas';
 
 const neutral=():Ratings=>({clarity:5,valence:0,activation:5});
 const color=(a:number)=>'hsl('+Math.round(a*180/Math.PI)+' 48% 52%)';
@@ -197,7 +198,8 @@ function downloadJSON(value:unknown,id:string){
   const a=document.createElement('a');a.href=url;a.download='atenea-qualia-'+id+'.json';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export default function QualiaLab({navigation}:{navigation:ReactNode}){
-  const [mode,setMode]=useState<'explore'|'compare'>('explore');
+  const [mode,setMode]=useState<'explore'|'compare'|'atlas'>('explore');
+  const [atlasDirty,setAtlasDirty]=useState(false);
   const [config,setConfig]=useState<QualiaConfig>({...DEFAULT_CONFIG});
   const [result,setResult]=useState(()=>simulateQualia(DEFAULT_CONFIG));
   const [session,setSession]=useState<Session|null>(null);
@@ -209,7 +211,8 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
   const [message,setMessage]=useState(''),[exportRequested,setExportRequested]=useState(false),[revealed,setRevealed]=useState(false);
   const stale=JSON.stringify(config)!==JSON.stringify(result.config);
   const complete=!!session&&records.length===session.plan.length;
-  const dirty=!!active||records.length>0&&!exportRequested;
+  const comparisonDirty=!!active||records.length>0&&!exportRequested;
+  const dirty=comparisonDirty||atlasDirty;
   useEffect(()=>{
     if(!dirty)return;
     const handler=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};
@@ -221,7 +224,7 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
   }
   function calculate(){try{setResult(simulateQualia(config));setMessage('Patrón calculado.');}catch(e){setMessage((e as Error).message);}}
   function begin(){
-    if(dirty&&!window.confirm('¿Descartar la comparación no exportada?'))return;
+    if(comparisonDirty&&!window.confirm('¿Descartar la comparación no exportada?'))return;
     const bytes=crypto.getRandomValues(new Uint32Array(1)),seed=1+bytes[0]%999999;
     setSession({id:crypto.randomUUID(),seed,plan:comparisonPlan(seed)});setRecords([]);setActive(null);setRevealed(false);setExportRequested(false);
     setBefore(neutral());setAfter(neutral());setExpectation('');setIntention('');setObservation('');setInterpretation('');setAction('');setOutcome('');setMessage('');
@@ -247,12 +250,12 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
     catch(e){setMessage((e as Error).message);}
   }
   const protectNavigation=dirty&&Boolean(navigation);
-  function goMode(next:'explore'|'compare'){setMode(next);setMessage('');}
+  function goMode(next:'explore'|'compare'|'atlas'){if(atlasDirty&&next!=='atlas'||comparisonDirty&&next==='atlas')return;setMode(next);setMessage('');}
   return <FHPageShell width="wide" className={styles.lab}>
     <FHPageHeader eyebrow="EXPERIMENTO · QUALIA" title="Qualia Lab" description="Explora fases en movimiento y ondas audibles; compara tus observaciones en un modo independiente."/>
-    {protectNavigation?<div className={styles.alert}>Conserva la comparación en curso en esta área. Exporta antes de cambiar de laboratorio; no hay guardado automático.</div>:navigation}
-    <div className={styles.actions}><button type="button" aria-pressed={mode==='explore'} disabled={!!active} onClick={()=>goMode('explore')}>Explorar osciladores</button><button type="button" aria-pressed={mode==='compare'} onClick={()=>goMode('compare')}>Comparar condiciones</button></div>
-    {mode==='explore'?<><div className={styles.actions}><button type="button" onClick={()=>preset(0,'global')}>Independientes</button><button type="button" onClick={()=>preset(2,'local')}>Vecindad</button><button type="button" onClick={()=>preset(3,'global')}>Acoplados</button></div><div className={styles.grid}>
+    {protectNavigation?<div className={styles.alert}>Conserva la ficha en curso en esta área. Exporta o descarta antes de cambiar de laboratorio; no hay guardado automático.</div>:navigation}
+    <div className={styles.actions}><button type="button" aria-pressed={mode==='explore'} disabled={!!active||atlasDirty} onClick={()=>goMode('explore')}>Explorar osciladores</button><button type="button" aria-pressed={mode==='compare'} disabled={atlasDirty} onClick={()=>goMode('compare')}>Comparar condiciones</button><button type="button" aria-pressed={mode==='atlas'} disabled={comparisonDirty} onClick={()=>goMode('atlas')}>Atlas personal</button></div>
+    {mode==='atlas'?<QualiaAtlas onDirty={setAtlasDirty}/>:mode==='explore'?<><div className={styles.actions}><button type="button" onClick={()=>preset(0,'global')}>Independientes</button><button type="button" onClick={()=>preset(2,'local')}>Vecindad</button><button type="button" onClick={()=>preset(3,'global')}>Acoplados</button></div><div className={styles.grid}>
       <FHSurface className={styles.panel}><h2>Parámetros del modelo</h2><p className={styles.note}>{COUNT} osciladores de Kuramoto · unidades simuladas.</p>
         
         <label>Conectividad<select value={config.topology} onChange={e=>setConfig({...config,topology:e.currentTarget.value as QualiaConfig['topology']})}><option value="global">Global · todos con todos</option><option value="local">Local · cuatro vecinos periódicos</option></select></label>
@@ -295,7 +298,7 @@ export default function QualiaLab({navigation}:{navigation:ReactNode}){
       </FHSurface>
     </div>}
     <FHSurface className={styles.panel}><h2>Marco de investigación y límites</h2><p>Modelo original de fase basado en la idea de osciladores acoplados. La sincronización visual no equivale a sincronización cerebral; no convierte Hz acústicos en color ni prueba influencia de la intención sobre objetos externos.</p>
-      <details className={styles.sources}><summary>Fuentes y siguientes experimentos</summary><ul><li><a href="https://qri.org/blog/coupling-kernels-consciousness" target="_blank" rel="noreferrer">QRI: mecanismos de acoplamiento (hipótesis)</a></li><li><a href="https://heart.qri.org/retreats/2026-tepoz/andres-gomez-emilsson/retreat-report.html" target="_blank" rel="noreferrer">QRI: informe exploratorio Tepoztlán 2026</a></li><li><a href="https://doi.org/10.1038/s41586-023-06098-1" target="_blank" rel="noreferrer">Pang et al. (2023): geometría y actividad cerebral</a></li></ul><p>Versión del motor: {QUALIA_VERSION}. Sin conexión a servicios externos salvo enlaces voluntarios. Movimiento y audio opcionales solo en exploración. Comparación estática y silenciosa.</p></details>
+      <details className={styles.sources}><summary>Fuentes y siguientes experimentos</summary><ul><li><a href="https://qri.org/blog/coupling-kernels-consciousness" target="_blank" rel="noreferrer">QRI: mecanismos de acoplamiento (hipótesis)</a></li><li><a href="https://heart.qri.org/retreats/2026-tepoz/andres-gomez-emilsson/retreat-report.html" target="_blank" rel="noreferrer">QRI: informe exploratorio Tepoztlán 2026</a></li><li><a href="https://doi.org/10.1038/s41586-023-06098-1" target="_blank" rel="noreferrer">Pang et al. (2023): geometría y actividad cerebral</a></li></ul><p>Versión del motor: {QUALIA_VERSION}. Sin conexión a servicios externos salvo enlaces voluntarios. Movimiento opcional en exploración y atlas; audio solo en exploración. Comparación estática y silenciosa.</p></details>
     </FHSurface>
   </FHPageShell>;
 }

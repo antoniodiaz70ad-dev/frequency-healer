@@ -85,3 +85,33 @@ test('Qualia alternate WAV plays without opening a Web Audio context and stops o
   await page.getByRole('button',{name:'Comparar condiciones',exact:true}).click();
   assert.equal(await page.getByTestId('qualia-native-audio').count(),0);
 });
+
+test('Atlas mobile: prior description, three candidate ratings, motion, no-match export without audio or another diary',{timeout:60000},async t=>{
+  const context=await harness.browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  t.after(()=>context.close());await context.addInitScript(observeBrowser);
+  const page=await context.newPage();page.setDefaultTimeout(8000);
+  await page.goto(harness.origin+'/laboratorio-cimatico?area=qualia');
+  await page.getByRole('button',{name:'Atlas personal',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Fijar descripción y comparar',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('img',{name:'Patrón de textura del Atlas'}).count(),0);
+  await page.getByLabel('Textura de la experiencia',{exact:true}).fill('Prueba: suave y localizada');
+  await page.getByRole('button',{name:'Fijar descripción y comparar',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Comparar condiciones',exact:true}).isEnabled(),false);
+  for(let i=0;i<3;i++){
+    if(i===0){
+      await page.getByRole('button',{name:'Animar textura',exact:true}).click();
+      await page.getByRole('button',{name:'Pausar textura',exact:true}).click();
+    }
+    await page.getByRole('button',{name:'Registrar parecido',exact:true}).click();
+  }
+  await page.getByRole('heading',{name:'Ajusta el patrón que más se parece',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Ninguno encaja',exact:true}).click();
+  await page.getByRole('heading',{name:'Ficha del atlas lista',exact:true}).waitFor();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Exportar ficha del Atlas',exact:true}).click();
+  assert.ok((await download).suggestedFilename().startsWith('atenea-qualia-atlas-'));
+  assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByRole('button',{name:'Comparar condiciones',exact:true}).click();
+  await page.getByRole('heading',{name:'Comparación personal',exact:true}).waitFor();
+});

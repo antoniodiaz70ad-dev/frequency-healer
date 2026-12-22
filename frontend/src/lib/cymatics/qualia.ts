@@ -115,3 +115,53 @@ export function qualiaDiagnosticWav(frequency=528):ArrayBuffer {
   }
   return buffer;
 }
+
+// Exploratory personal texture matching: a description precedes any visual model.
+// Reuses the static Qualia engine; the atlas is not a classifier of mental states.
+export const ATLAS_VERSION='qualia-atlas-v1' as const;
+export type AtlasCandidateId='A'|'B'|'C';
+export type AtlasCandidate={id:AtlasCandidateId;config:QualiaConfig};
+export type AtlasBaseline={capturedAt:string;source:'ahora'|'recuerdo';label:string;texture:string;ratings:Ratings};
+export type AtlasAssessment={candidateId:AtlasCandidateId;similarity:number;shownSteps:number;speed:number};
+export type AtlasSelection={candidateId:AtlasCandidateId;config:QualiaConfig;shownSteps:number;speed:number;similarity:number;notes:string}|{candidateId:null;similarity:0;notes:string};
+export function atlasCandidates(seed:number):AtlasCandidate[]{
+  if(!Number.isSafeInteger(seed)||!finite(seed,1,999999))throw new Error('Semilla de atlas inválida.');
+  const rand=random(seed),patternSeed=1+Math.floor(rand()*999999);
+  const configs:QualiaConfig[]=[
+    {...DEFAULT_CONFIG,seed:patternSeed,coupling:0,topology:'global'},
+    {...DEFAULT_CONFIG,seed:patternSeed,coupling:2,topology:'local'},
+    {...DEFAULT_CONFIG,seed:patternSeed,coupling:3,topology:'global'},
+  ];
+  for(let i=configs.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[configs[i],configs[j]]=[configs[j],configs[i]];}
+  return configs.map((config,i)=>({id:(['A','B','C'] as const)[i],config}));
+}
+export function validateAtlasBaseline(b:AtlasBaseline):AtlasBaseline{
+  if(!['ahora','recuerdo'].includes(b.source)||!Number.isFinite(Date.parse(b.capturedAt))||
+    b.label.length>120||!b.texture.trim()||b.texture.length>2000)throw new Error('Describe la experiencia antes de ver los patrones.');
+  return {...b,texture:b.texture.trim(),label:b.label.trim(),ratings:validateRatings(b.ratings)};
+}
+export function exportAtlasRecord(sessionId:string,seed:number,baseline:AtlasBaseline,assessments:readonly AtlasAssessment[],selection:AtlasSelection,exportedAt:string){
+  const candidates=atlasCandidates(seed),before=validateAtlasBaseline(baseline);
+  if(!sessionId||!Number.isFinite(Date.parse(exportedAt))||Date.parse(exportedAt)<Date.parse(before.capturedAt)||
+    !Number.isInteger(selection.similarity)||!finite(selection.similarity,0,10)||selection.notes.length>2000)throw new Error('Ficha del atlas inválida.');
+  if(assessments.length!==3||new Set(assessments.map(a=>a.candidateId)).size!==3)throw new Error('Valora los tres candidatos antes de cerrar la ficha.');
+  const ratings=assessments.map(a=>{
+    const candidate=candidates.find(x=>x.id===a.candidateId);
+    if(!candidate||!Number.isInteger(a.similarity)||!finite(a.similarity,0,10)||!Number.isInteger(a.shownSteps)||
+      !finite(a.shownSteps,0,candidate.config.steps)||![.5,1,2].includes(a.speed))throw new Error('Valoración de candidato inválida.');
+    return {...a,mathematicalSnapshot:mathematicalSnapshot(simulateQualia({...candidate.config,steps:a.shownSteps}))};
+  });
+  let matched=null;
+  if(selection.candidateId!==null){
+    const candidate=candidates.find(x=>x.id===selection.candidateId),cfg=validateConfig(selection.config);
+    if(!candidate||cfg.seed!==candidate.config.seed||!Number.isInteger(selection.shownSteps)||
+      !finite(selection.shownSteps,0,cfg.steps)||![.5,1,2].includes(selection.speed))throw new Error('Configuración de patrón inválida.');
+    const result=simulateQualia({...cfg,steps:selection.shownSteps});
+    matched={candidateId:selection.candidateId,config:cfg,shownSteps:selection.shownSteps,speed:selection.speed,similarity:selection.similarity,
+      mathematicalSnapshot:mathematicalSnapshot(result)};
+  }else if(selection.similarity!==0)throw new Error('Sin coincidencia debe registrarse como cero.');
+  return {schemaVersion:1,recordType:'qualia-atlas',atlasVersion:ATLAS_VERSION,modelVersion:QUALIA_VERSION,sessionId,seed,exportedAt,
+    baseline:before,candidates,assessments:ratings,match:matched,notes:selection.notes,limitations:['Autoinforme descriptivo, no diagnóstico ni clasificación de estados mentales.',
+      'Candidatos sin etiquetas psicológicas; las imágenes y ajustes son visibles. No es un ensayo ciego.',
+      'La coincidencia subjetiva no prueba la dinámica neuronal ni causalidad. Sin registro permanente automático.']};
+}
