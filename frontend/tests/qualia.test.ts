@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {COUNT,DEFAULT_CONFIG,createQualiaStepper,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
+import {COUNT,DEFAULT_CONFIG,createQualiaStepper,qualiaDiagnosticWav,simulateQualia,validateConfig,comparisonPlan,trialConfig,mathematicalSnapshot,validateRatings,summarizeTrials,exportQualiaSession,type TrialRecord} from '../src/lib/cymatics/qualia';
 
 test('deterministic 144-phase model; positive global coupling increases order for test seed',()=>{
   const base=simulateQualia(DEFAULT_CONFIG),coupled=simulateQualia({...DEFAULT_CONFIG,coupling:3});
@@ -51,4 +51,15 @@ test('incremental motion reproduces exact static calculation for global/local an
     assert.deepEqual(initial,simulateQualia({...cfg,steps:0}));
     assert.throws(()=>integrator.advance(-1));
   }
+});
+
+test('WAV diagnostic is valid 44.1 kHz signed PCM, non-silent and limited, with clean edges',()=>{
+  const v=new DataView(qualiaDiagnosticWav(528));
+  const text=(offset:number,n:number)=>String.fromCharCode(...Array.from({length:n},(_,i)=>v.getUint8(offset+i)));
+  assert.equal(text(0,4),'RIFF');assert.equal(text(8,4),'WAVE');assert.equal(text(36,4),'data');
+  assert.equal(v.getUint16(22,true),1);assert.equal(v.getUint32(24,true),44100);assert.equal(v.getUint16(34,true),16);
+  assert.equal(v.getUint32(40,true),3*44100*2);assert.equal(v.byteLength,44+v.getUint32(40,true));
+  let peak=0,crossings=0,previous=0;for(let i=0;i<44100*3;i++){const sample=v.getInt16(44+2*i,true);peak=Math.max(peak,Math.abs(sample));if(i>=44100&&i<88200&&previous<=0&&sample>0)crossings++;previous=sample;}
+  assert.ok(peak>3900&&peak<=3933);assert.ok(Math.abs(crossings-528)<=1);assert.equal(v.getInt16(44,true),0);assert.equal(v.getInt16(v.byteLength-2,true),0);
+  assert.throws(()=>qualiaDiagnosticWav(5000));
 });

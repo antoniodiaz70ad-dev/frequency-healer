@@ -99,3 +99,19 @@ export function exportQualiaSession(id:string,seed:number,records:readonly Trial
   for(const r of records){validateRatings(r.before);validateRatings(r.after);if(!Number.isFinite(r.elapsedMs)||r.elapsedMs<0||Date.parse(r.endedAt)<Date.parse(r.startedAt))throw new Error('Duración inválida.');}
   return {schemaVersion:1,recordType:'qualia-comparison',modelVersion:QUALIA_VERSION,simulated:true,sessionId:id,exportedAt:createdAt,seed,plannedConditions:plan.length,complete:records.length===plan.length,targetExposureSeconds:60,labelsConcealedUntilReview:true,limitations:['No es un ensayo ciego: los patrones y el reposo son distinguibles.','Autoinforme exploratorio; no mide el cerebro ni demuestra cambios externos.','Duración observada, no controlada automáticamente.'],records:[...records],summary:summarizeTrials(records)};
 }
+
+// Three-second PCM reference tone for a native media-element playback check.
+// The amplitude is a digital signal fraction, not a calibrated sound pressure.
+export function qualiaDiagnosticWav(frequency=528):ArrayBuffer {
+  if(!Number.isFinite(frequency)||frequency<110||frequency>1000)throw new Error('Frecuencia de prueba fuera de rango.');
+  const sampleRate=44100,count=sampleRate*3,bytes=count*2,buffer=new ArrayBuffer(44+bytes),v=new DataView(buffer);
+  const label=(offset:number,str:string)=>{for(let i=0;i<str.length;i++)v.setUint8(offset+i,str.charCodeAt(i));};
+  label(0,'RIFF');v.setUint32(4,36+bytes,true);label(8,'WAVE');label(12,'fmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);label(36,'data');v.setUint32(40,bytes,true);
+  for(let i=0;i<count;i++){
+    const envelope=Math.min(1,i/(sampleRate*.05),(count-1-i)/(sampleRate*.05));
+    v.setInt16(44+2*i,Math.round(32767*.12*envelope*Math.sin(2*Math.PI*frequency*i/sampleRate)),true);
+  }
+  return buffer;
+}

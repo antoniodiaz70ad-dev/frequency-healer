@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react'
 import { FHPageHeader, FHPageShell, FHSurface } from '@/components/ui/FHLayout';
 import {
   CONDITIONS, COUNT, DEFAULT_CONFIG, N, QUALIA_VERSION, comparisonPlan, createQualiaStepper, exportQualiaSession,
-  mathematicalSnapshot, simulateQualia, summarizeTrials, trialConfig, validateRatings,
+  mathematicalSnapshot, qualiaDiagnosticWav, simulateQualia, summarizeTrials, trialConfig, validateRatings,
   type QualiaConfig, type QualiaResult, type Ratings, type Trial, type TrialRecord,
 } from '@/lib/cymatics/qualia';
 import styles from './qualia.module.css';
@@ -40,20 +40,25 @@ function disposeTone(graph:ToneGraph|null){
   if(graph.context.state!=='closed')void graph.context.close().catch(()=>undefined);
 }
 function TonePanel({order}:{order:number}){
-  const [frequency,setFrequency]=useState(528),[level,setLevel]=useState(3);
+  const [frequency,setFrequency]=useState(528),[level,setLevel]=useState(8);
   const [mapping,setMapping]=useState<'fixed'|'order'>('fixed');
-  const [state,setState]=useState<'off'|'starting'|'on'>('off'),[error,setError]=useState('');
-  const graph=useRef<ToneGraph|null>(null);
+  const [state,setState]=useState<'off'|'starting'|'on'|'native'>('off'),[error,setError]=useState('');
+  const graph=useRef<ToneGraph|null>(null),native=useRef<HTMLAudioElement|null>(null),nativeUrl=useRef<string|null>(null),nativePlayer=useRef<HTMLAudioElement|null>(null);
   const gainValue=level/100*(mapping==='order'?.2+.8*order:1);
-  const stop=useCallback(()=>{
-    const current=graph.current;graph.current=null;disposeTone(current);setState('off');
+  const releaseNative=useCallback(()=>{
+    const player=nativePlayer.current,url=nativeUrl.current;nativeUrl.current=null;nativePlayer.current=null;
+    if(player&&url){player.pause();player.removeAttribute('src');player.load();}
+    if(url)URL.revokeObjectURL(url);
   },[]);
+  const stop=useCallback(()=>{
+    const current=graph.current;graph.current=null;disposeTone(current);releaseNative();setState('off');
+  },[releaseNative]);
   useEffect(()=>{
     const hide=()=>{if(document.hidden)stop();};
     document.addEventListener('visibilitychange',hide);
     window.addEventListener('pagehide',stop);
-    return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);const current=graph.current;graph.current=null;disposeTone(current);};
-  },[stop]);
+    return()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',stop);const current=graph.current;graph.current=null;disposeTone(current);releaseNative();};
+  },[stop,releaseNative]);
   useEffect(()=>{
     const current=graph.current;
     if(!current||state!=='on')return;
@@ -61,7 +66,7 @@ function TonePanel({order}:{order:number}){
     current.gain.gain.setTargetAtTime(gainValue,current.context.currentTime,.05);
   },[frequency,gainValue,state]);
   async function start(){
-    if(graph.current)return;
+    if(graph.current||nativeUrl.current)return;
     setError('');setState('starting');
     let context:AudioContext|undefined,attempt:ToneGraph|undefined;
     try{
@@ -74,11 +79,16 @@ function TonePanel({order}:{order:number}){
       oscillator.connect(gain);gain.connect(context.destination);
       const current={context,oscillator,gain};attempt=current;graph.current=current;
       oscillator.onended=()=>{if(graph.current===current)stop();};
-      await context.resume();
-      if(graph.current!==current)return;
-      if(context.state!=='running')throw new Error('El audio no se pudo activar. Vuelve a pulsar.');
+      // Unlock and schedule within the trusted tap, including older Safari.
       oscillator.start();oscillator.stop(context.currentTime+60);
+      let timeout:number|undefined;
+      try{
+        await Promise.race([context.resume(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(new Error('El navegador no activó el audio. Prueba el altavoz alternativo.')),4000);})]);
+      }finally{if(timeout!==undefined)window.clearTimeout(timeout);}
+      if(graph.current!==current)return;
+      if(context.state!=='running')throw new Error('El audio no se pudo activar. Prueba el altavoz alternativo.');
       gain.gain.setTargetAtTime(gainValue,context.currentTime,.05);
+      context.onstatechange=()=>{if(graph.current===current&&context?.state!=='running'){stop();setError('El dispositivo interrumpió el audio. Vuelve a reproducirlo o prueba el WAV.');}};
       setState('on');
     }catch(e){
       if(attempt&&graph.current!==attempt)return;
@@ -88,8 +98,25 @@ function TonePanel({order}:{order:number}){
       setState('off');setError(e instanceof Error?e.message:'No se pudo iniciar el sonido.');
     }
   }
+  async function startNative(){
+    const player=native.current;if(!player||graph.current||nativeUrl.current)return;
+    setError('');setState('starting');
+    let url:string|undefined;
+    try{
+      url=URL.createObjectURL(new Blob([qualiaDiagnosticWav(frequency)],{type:'audio/wav'}));
+      nativeUrl.current=url;nativePlayer.current=player;player.src=url;player.muted=false;
+      let timeout:number|undefined;
+      try{
+        await Promise.race([player.play(),new Promise<never>((_,reject)=>{timeout=window.setTimeout(()=>reject(new Error('La reproducción WAV no se activó. Abre el enlace en Safari.')),5000);})]);
+      }finally{if(timeout!==undefined)window.clearTimeout(timeout);}
+      if(nativeUrl.current===url)setState('native');
+    }catch(e){
+      if(url&&nativeUrl.current!==url)return;
+      releaseNative();setState('off');setError(e instanceof Error?e.message:'No se pudo reproducir la prueba WAV.');
+    }
+  }
   const path=Array.from({length:181},(_,i)=> {
-    const y=50-38*(gainValue/.1)*Math.sin(2*Math.PI*frequency*(i/180)*.01);
+    const y=50-38*(gainValue/.2)*Math.sin(2*Math.PI*frequency*(i/180)*.01);
     return (i===0?'M':'L')+(8+i*1.6).toFixed(1)+' '+y.toFixed(2);
   }).join(' ');
   return <section id="qualia-tone" className={styles.tone}>
@@ -102,10 +129,13 @@ function TonePanel({order}:{order:number}){
     </svg><figcaption>Señal teórica · {frequency} Hz · no es medición de micrófono.</figcaption></figure>
     <div className={styles.actions}>{[220,432,528,639,852].map(hz=><button type="button" key={hz} aria-pressed={frequency===hz} onClick={()=>setFrequency(hz)}>{hz} Hz</button>)}</div>
     <label>Frecuencia audible · {frequency} Hz<input aria-label="Frecuencia audible" type="range" min={110} max={1000} step={1} value={frequency} onChange={e=>setFrequency(Number(e.currentTarget.value))}/></label>
-    <label>Volumen digital · {level}%<input aria-label="Volumen digital" type="range" min={0} max={10} step={1} value={level} onChange={e=>setLevel(Number(e.currentTarget.value))}/></label>
+    <label>Volumen digital · {level}%<input aria-label="Volumen digital" type="range" min={0} max={20} step={1} value={level} onChange={e=>setLevel(Number(e.currentTarget.value))}/></label>
     <label>Sonificación<select aria-label="Sonificación" value={mapping} onChange={e=>setMapping(e.currentTarget.value as 'fixed'|'order')}><option value="fixed">Tono fijo</option><option value="order">Orden global → volumen</option></select></label>
     <div className={styles.actions}><button type="button" className={styles.primary} disabled={state!=='off'} onClick={start}>Reproducir sonido</button><button type="button" disabled={state==='off'} onClick={stop}>Detener sonido</button></div>
-    <p role="status">{error|| (state==='on'?'Sonido activo · máximo 60 s':state==='starting'?'Activando sonido…':'Sonido apagado')}</p>
+    <audio ref={native} preload="none" aria-label="Prueba WAV de altavoz" data-testid="qualia-native-audio" onEnded={()=>{if(nativeUrl.current)stop();}} onError={()=>{if(nativeUrl.current){stop();setError('No se pudo reproducir el WAV en este navegador.');}}}/>
+    <button type="button" disabled={state!=='off'} onClick={startNative}>Probar altavoz (WAV · 3 s)</button>
+    <p role="status">{error|| (state==='on'?'Motor de audio activo · máximo 60 s':state==='native'?'Reproduciendo WAV de prueba · 3 s':state==='starting'?'Activando sonido…':'Sonido apagado')}</p>
+    <p className={styles.note}>Si el motor está activo pero no lo escuchas, detén el sonido y prueba el WAV. Usa el volumen multimedia del dispositivo, revisa la salida Bluetooth y prueba en Safari si estás en la vista interna de otra app. La reproducción WAV no utiliza la sonificación del orden.</p>
     <p className={styles.note}>Empieza con el volumen bajo de tu dispositivo. El nivel digital no mide decibelios. El sonido se detiene al salir o poner la página en segundo plano.</p>
   </section>;
 }

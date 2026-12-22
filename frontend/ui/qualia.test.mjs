@@ -69,3 +69,19 @@ test('Qualia mobile exploration: advancing phases, pause, audible tone and clean
   assert.equal(await page.getByRole('button',{name:'Reproducir sonido',exact:true}).count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
+
+test('Qualia alternate WAV plays without opening a Web Audio context and stops on leaving',{timeout:60000},async t=>{
+  const context=await harness.browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  t.after(()=>context.close());await context.addInitScript(observeBrowser);
+  const page=await context.newPage();page.setDefaultTimeout(8000);
+  await page.goto(harness.origin+'/laboratorio-cimatico?area=qualia');
+  await page.getByRole('button',{name:'Probar altavoz (WAV · 3 s)',exact:true}).click();
+  await eventually(async()=>{const a=await page.getByTestId('qualia-native-audio').evaluate(el=>({active:!el.paused,ready:el.readyState,duration:el.duration,src:el.currentSrc}));assert.ok(a.active&&a.ready>=2&&Math.abs(a.duration-3)<.01&&a.src.startsWith('blob:'));});
+  assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
+  await page.getByRole('button',{name:'Detener sonido',exact:true}).click();
+  assert.equal(await page.getByTestId('qualia-native-audio').evaluate(el=>el.paused&&!el.hasAttribute('src')),true);
+  await page.getByRole('button',{name:'Probar altavoz (WAV · 3 s)',exact:true}).click();
+  await eventually(async()=>assert.equal(await page.getByTestId('qualia-native-audio').evaluate(el=>el.paused),false));
+  await page.getByRole('button',{name:'Comparar condiciones',exact:true}).click();
+  assert.equal(await page.getByTestId('qualia-native-audio').count(),0);
+});
