@@ -38,3 +38,34 @@ test('inverse cymatics: mobile navigation, two diagonal minima, octave color ind
  await page.getByRole('button',{name:'Placas y membranas',exact:true}).click();
  await page.getByRole('heading',{name:'Laboratorio de Resonancia'}).waitFor();
 });
+
+test('mobile drawing, fitting, local recovery, guide and opt-in tone',{timeout:40000},async t=>{
+  const context=await harness.browser.newContext({viewport:{width:375,height:820},hasTouch:true});
+  t.after(()=>context.close());await context.addInitScript(observeBrowser);
+  const page=await context.newPage();page.setDefaultTimeout(6000);
+  const button=name=>page.getByRole('button',{name,exact:true});
+  await page.goto(harness.origin+'/laboratorio-cimatico?area=inverso');
+  await button('Dibujar mi figura').click();
+  assert.ok(await button('Calcular para mi figura').isDisabled());
+  const canvas=page.getByLabel('Trazo de la figura');
+  await canvas.scrollIntoViewIfNeeded();
+  const box=await canvas.boundingBox();
+  await page.mouse.move(box.x+15,box.y+15);await page.mouse.down();
+  await page.mouse.move(box.x+box.width-15,box.y+box.height-15,{steps:8});await page.mouse.up();
+  assert.ok(await button('Calcular para mi figura').isEnabled());
+  await button('Deshacer').click();
+  assert.ok(await button('Calcular para mi figura').isDisabled());
+  await page.getByLabel('Añadir figura').selectOption('Estrella');
+  await button('Calcular para mi figura').click();
+  await button('Mostrar trazo').click();
+  const hz=await page.getByLabel('Frecuencia de excitación').inputValue();
+  await button('Guardar figura').click();
+  await page.getByText('Figura y ajustes guardados en este navegador.',{exact:true}).waitFor();
+  await page.reload();await button('Dibujar mi figura').click();await button('Recuperar figura').click();
+  await button('Ocultar trazo').waitFor();
+  assert.equal(await page.getByLabel('Frecuencia de excitación').inputValue(),hz);
+  assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
+  await button('Escuchar tono · 5 s').click();
+  await button('Detener tono').click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
