@@ -88,26 +88,118 @@ function useGenesis(){
 function ConnectGenesis({locked}:{locked:boolean}){
  const [address,setAddress]=useState('');
  const origin=destination(address);
- return <details><summary>Conectar con Génesis (opcional)</summary>
- <p>Antes de empezar, abre tu ATENEA privada y pulsa «Conectar y abrir Frequency Healer». Vuelve en esta pestaña y elige la práctica. Solo se devuelve el número de práctica y la hora de cierre con un código de un uso.</p>
+ return <details><summary>Isabella C y Génesis · Conexión privada opcional</summary>
+ <p>Antes de empezar, abre tu ATENEA privada y pulsa «Conectar y abrir Frequency Healer». Cuando vuelvas, elige la práctica y abre «Isabella C · Expresiva» antes de iniciar el reloj. Solo se devuelve el número de práctica y la hora de cierre con un código de un uso.</p>
  <label>Dirección de tu ATENEA <input value={address} type="url" autoComplete="off" placeholder="https://…chatgpt.site" onChange={e=>setAddress(e.target.value)}/></label>
  {locked?<p>Conecta antes de iniciar la siguiente sesión.</p>:origin?<a referrerPolicy="no-referrer" href={origin+'/?viva=1&view=viva&fh=1'}>Abrir {origin} para conectar</a>:address?<p>Usa la dirección HTTPS de tu sitio de ATENEA en ChatGPT Sites.</p>:null}
  </details>;
 }
+// A voice pack contains only pre-defined practice cues. Never request a microphone,
+// a provider key, a transcript or a journal entry in this public player.
+type CuePack={schema:'fh.isabella.c.1';track:number;clips:string[]};
+function cuePack(data:unknown,track:number):CuePack|null{
+ if(!data||typeof data!=='object')return null;
+ const p=data as Partial<CuePack>;
+ if(p.schema!=='fh.isabella.c.1'||p.track!==track||!Array.isArray(p.clips)||p.clips.length!==[4,9,4,10][track])return null;
+ if(!p.clips.every(s=>typeof s==='string'&&s.length>3&&s.length<=800000&&s.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(s)&&/^(?:SUQz|\/\/[A-Za-z0-9])/.test(s)))return null;
+ return {schema:p.schema,track,clips:p.clips};
+}
+function useIsabella(origin:string,track:number,running:boolean,phase:number){
+ const [pack,setPack]=useState<CuePack|null>(null);
+ const [enabled,enable]=useState(false);
+ const [note,report]=useState('');
+ const pending=useRef<{win:Window;nonce:string;track:number}|null>(null);
+ const ctx=useRef<AudioContext|null>(null),source=useRef<AudioBufferSourceNode|null>(null),serial=useRef(0);
+ const ready=!!origin&&pack?.track===track;
+ const stop=useCallback(()=>{serial.current++;source.current?.stop();source.current=null;},[]);
+ const clear=useCallback(()=>{
+  pending.current=null;stop();enable(false);setPack(null);report('');
+  void ctx.current?.close().catch(()=>{});ctx.current=null;
+ },[stop]);
+ useEffect(()=>{
+  if(!origin)return;
+  function receive(e:MessageEvent){
+   const req=pending.current;
+   if(!req||running||e.origin!==origin||e.source!==req.win||e.data?.nonce!==req.nonce||req.track!==track)return;
+   if(e.data.type==='isa-ready'){req.win.postMessage({type:'isa-accept',nonce:req.nonce},origin);return;}
+   if(e.data.type!=='isa-clips')return;
+   const clips=cuePack(e.data.pack,track);
+   if(!clips)return;
+   req.win.postMessage({type:'isa-received',nonce:req.nonce},origin);
+   pending.current=null;setPack(clips);enable(true);report('Isabella C lista. Pulsa Comenzar práctica.');
+  }
+  window.addEventListener('message',receive);
+  return ()=>window.removeEventListener('message',receive);
+ },[origin,track,running]);
+ useEffect(()=>()=>{stop();void ctx.current?.close().catch(()=>{});ctx.current=null;},[stop]);
+ function prepare(){
+  if(!origin||running)return;
+  const nonce=crypto.randomUUID();
+  const url=new URL('/?viva=1&inicio=2&isac=audio&track='+track,origin);
+  url.hash='isa-link='+nonce;
+  const win=window.open(url.href,'_blank');
+  pending.current=win?{win,track,nonce}:null;
+  report(win?'Autoriza las indicaciones en ATENEA. Si las pestañas están aisladas, carga el archivo de voz aquí.':'Permite la ventana de ATENEA o usa el enlace de descarga.');
+ }
+ async function load(file?:File){
+  if(!file||running)return;
+  try{
+   if(file.size>8100000)throw Error();
+   const clips=cuePack(JSON.parse(await file.text()),track);
+   if(!clips)throw Error();
+   pending.current=null;setPack(clips);enable(true);report('Guía local preparada. Pulsa Comenzar práctica.');
+  }catch{report('Selecciona la guía de Isabella C que corresponde a esta práctica.');}
+ }
+ function unlock(){
+  pending.current=null;
+  if(!ready||!enabled)return;
+  try{
+   const audio=ctx.current??=new AudioContext();
+   void audio.resume().catch(()=>report('Audio bloqueado. Pausa y toca Continuar para reintentar.'));
+  }catch{report('Este navegador no pudo reproducir la voz. Sigue la guía en pantalla.');}
+ }
+ useEffect(()=>{
+  const clip=ready&&enabled&&running?pack?.clips[phase]:null;
+  const audio=ctx.current;
+  if(!clip||!audio)return;
+  const token=++serial.current;
+  const bytes=Uint8Array.from(atob(clip),c=>c.charCodeAt(0));
+  void audio.decodeAudioData(bytes.buffer).then(buffer=>{
+   if(serial.current!==token)return;
+   if(buffer.duration>45)throw Error();
+   const node=audio.createBufferSource();node.buffer=buffer;
+   node.connect(audio.destination);source.current=node;node.start();
+  }).catch(()=>{if(serial.current===token)report('No se pudo leer esta indicación. Sigue el texto de la práctica.');});
+  return stop;
+ },[phase,running,enabled,ready,pack,stop]);
+ const controls=origin?<details open={ready}>
+  <summary>Isabella C · Expresiva</summary>
+  <p>Prepara las indicaciones de {practices[track].name} en tu ATENEA privada. Solo se reciben frases de la guía. El audio vive en esta pestaña. Tu diario y tus claves se quedan en ATENEA.</p>
+  {ready?<label><input type="checkbox" checked={enabled} onChange={e=>enable(e.target.checked)}/> Escuchar a Isabella al empezar cada etapa</label>:!running&&<>
+  <button type="button" className="fh-action fh-action--secondary" onClick={prepare}>Preparar Isabella C en ATENEA</button>
+  <details><summary>Si Safari separa las pestañas</summary>
+  <p><a href={origin+'/?viva=1&inicio=2&isac=audio&track='+track} rel="noopener noreferrer" target="_blank">Preparar y descargar la guía en privado</a></p>
+  <label>Cargar solo la guía de voz de esta práctica <input type="file" accept=".json,application/json" onChange={e=>{void load(e.target.files?.[0]);e.target.value='';}}/></label></details></>}
+  <small role="status">{note}</small>
+ </details>:null;
+ return {controls,stop,unlock,clear};
+}
+
 export default function YoSoy(){
  const {pair,complete,disconnect,message}=useGenesis();
  const localId=useRef('');
  const [choice,setChoice]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[audio,setAudio]=useState(false),[binaural,setBinaural]=useState(false),[visual,setVisual]=useState(true),[motion,setMotion]=useState(false),[visualMode,setVisualMode]=useState('geometry'),[volume,setVolume]=useState(.035),[notice,setNotice]=useState(''),[before,setBefore]=useState(5),[after,setAfter]=useState(5),[notes,setNotes]=useState('');
  const p=practices[choice],total=p.minutes*60;
  const phase=Math.min(p.steps.length-1,Math.floor(elapsed/180));
+ const {controls,stop,unlock,clear}=useIsabella(pair?.origin||'',choice,running,phase);
  const deadline=useRef(0),release=useRef<null|(()=>void)>(null),generation=useRef(0),playback=useRef<ReturnType<typeof createCcsPlayback>|null>(null),volumeRef=useRef(.035);
  const silence=useCallback(()=>{generation.current++; playback.current?.stop();playback.current=null;if(release.current){release.current();release.current=null;}},[]);
- const pause=useCallback(()=>{silence();setRunning(false);},[silence]);
+ const pause=useCallback(()=>{stop();silence();setRunning(false);},[silence,stop]);
  useEffect(()=>{window.addEventListener('pagehide',pause);return()=>{window.removeEventListener('pagehide',pause);silence();};},[pause,silence]);
  useEffect(()=>{if(!running)return;const tick=()=>{const remaining=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));setElapsed(total-remaining);if(!remaining){pause();setNotice('Práctica completada.');complete(choice);}else if((choice===2||choice===3)&&remaining<=180&&release.current)silence();};const timer=window.setInterval(tick,250);document.addEventListener('visibilitychange',tick);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};},[running,total,choice,pause,silence,complete]);
  async function start(){
   if(running){pause();return;}
-  if(elapsed>=total)localId.current='';
+  unlock();if(elapsed>=total)localId.current='';
   const offset=elapsed>=total?0:elapsed;setElapsed(offset);deadline.current=Date.now()+(total-offset)*1000;setRunning(true);setNotice('');
   if(!audio||((choice===2||choice===3)&&offset>=total-180))return;
   const token=++generation.current;release.current=acquirePlaybackSession();
@@ -123,10 +215,11 @@ export default function YoSoy(){
  const remaining=total-elapsed;
  return <section className={styles.practice}><header><h1>YO SOY · CCS</h1><p>Creación Consciente Soberana. Elige una práctica, observa y registra tu experiencia.</p></header>
  <div className={styles.instrument}><div className={styles.controls}>
- {pair?<aside><strong>Génesis · Conexión para una práctica</strong><p>Al terminar el reloj volverás a {pair.origin} para guardar la sesión. Añade tus observaciones allí. Una pausa no cierra el registro.</p><button type="button" className="fh-action fh-action--secondary" onClick={disconnect}>Desconectar</button></aside>:<ConnectGenesis locked={running||elapsed>0}/>}
+ {pair?<aside><strong>Génesis · Conexión para una práctica</strong><p>Al terminar el reloj volverás a {pair.origin} para guardar la sesión. Añade tus observaciones allí. Una pausa no cierra el registro.</p><button type="button" className="fh-action fh-action--secondary" onClick={()=>{clear();disconnect();}}>Desconectar</button></aside>:<ConnectGenesis locked={running||elapsed>0}/>}
  {message&&<p role="status">{message}</p>}
- <label>Práctica <select disabled={running} value={choice} onChange={e=>{reset();setChoice(Number(e.target.value));setBinaural(false);}}>{practices.map((item,i)=><option key={item.name} value={i}>{item.name} · {item.minutes} min</option>)}</select></label>
+ <label>Práctica <select disabled={running} value={choice} onChange={e=>{reset();clear();setChoice(Number(e.target.value));setBinaural(false);}}>{practices.map((item,i)=><option key={item.name} value={i}>{item.name} · {item.minutes} min</option>)}</select></label>
  <p>{choice===3&&elapsed>=1800?'Silencio e integración':(choice===3?banks[bankAt(elapsed)]:p.tones).join(' · ')+' Hz'} {binaural&&(choice===0||choice===2)?' · binaural 6 Hz':''}</p>{choice===3&&<p>Identidad 0–9 min · Expansión 9–18 min · Creación 18–30 min · Silencio 30–33 min. Tres acordes sucesivos, nunca nueve tonos juntos.</p>}
+ {controls}
  <label><input type="checkbox" disabled={running} checked={audio} onChange={e=>setAudio(e.target.checked)}/> Sonido opcional</label>
  {(choice===0||choice===2)&&<label><input type="checkbox" disabled={running} checked={binaural} onChange={e=>setBinaural(e.target.checked)}/> Binaural 6 Hz (auriculares estéreo)</label>}
  <label>Volumen <input type="range" min="0" max=".08" step=".005" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);volumeRef.current=v;playback.current?.setVolume(v);}}/></label>
