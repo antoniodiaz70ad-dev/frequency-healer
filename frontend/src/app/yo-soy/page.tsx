@@ -108,13 +108,16 @@ function useIsabella(origin:string,track:number,running:boolean,phase:number){
  const [pack,setPack]=useState<CuePack|null>(null);
  const [enabled,enable]=useState(false);
  const [note,report]=useState('');
+ const [testing,setTesting]=useState(false);
  const pending=useRef<{win:Window;nonce:string;track:number}|null>(null);
  const ctx=useRef<AudioContext|null>(null),source=useRef<AudioBufferSourceNode|null>(null),serial=useRef(0);
- const ready=!!origin&&pack?.track===track;
- const stop=useCallback(()=>{serial.current++;source.current?.stop();source.current=null;},[]);
+ const ready=pack?.track===track;
+ const voiceLease=useRef<null|(()=>void)>(null);
+ const resumed=useRef<Promise<void>|null>(null);
+ const stop=useCallback(()=>{serial.current++;const node=source.current;source.current=null;if(node){try{node.stop();}catch{}node.disconnect();}voiceLease.current?.();voiceLease.current=null;},[]);
  const clear=useCallback(()=>{
-  pending.current=null;stop();enable(false);setPack(null);report('');
-  void ctx.current?.close().catch(()=>{});ctx.current=null;
+  pending.current=null;stop();setTesting(false);enable(false);setPack(null);report('');
+  void ctx.current?.close().catch(()=>{});ctx.current=null;resumed.current=null;
  },[stop]);
  useEffect(()=>{
   if(!origin)return;
@@ -124,7 +127,7 @@ function useIsabella(origin:string,track:number,running:boolean,phase:number){
    if(e.data.type==='isa-ready'){req.win.postMessage({type:'isa-accept',nonce:req.nonce},origin);return;}
    if(e.data.type!=='isa-clips')return;
    const clips=cuePack(e.data.pack,track);
-   if(!clips)return;
+   if(!clips){report('La guía recibida no es compatible con esta práctica. Descárgala en ATENEA y vuelve a cargarla.');return;}
    req.win.postMessage({type:'isa-received',nonce:req.nonce},origin);
    pending.current=null;setPack(clips);enable(true);report('Isabella C lista. Pulsa Comenzar práctica.');
   }
@@ -152,37 +155,65 @@ function useIsabella(origin:string,track:number,running:boolean,phase:number){
  }
  function unlock(){
   pending.current=null;
-  if(!ready||!enabled)return;
+  if(!ready||!enabled){report('Voz no preparada o desactivada: solo sonarán las frecuencias.');return;}
   try{
-   const audio=ctx.current??=new AudioContext();
-   void audio.resume().catch(()=>report('Audio bloqueado. Pausa y toca Continuar para reintentar.'));
-  }catch{report('Este navegador no pudo reproducir la voz. Sigue la guía en pantalla.');}
+   const scope=globalThis as typeof globalThis&{webkitAudioContext?:typeof AudioContext};
+   const Constructor=scope.AudioContext??scope.webkitAudioContext;
+   if(!Constructor)throw Error();
+   voiceLease.current??=acquirePlaybackSession();
+   const audio=ctx.current??=new Constructor();
+   resumed.current=audio.resume();
+   void resumed.current.catch(()=>report('Audio bloqueado. Pausa y toca Continuar para reintentar.'));
+  }catch{report('Este navegador no pudo activar la voz. Sigue la guía en pantalla.');}
+ }
+ async function testVoice(){
+  if(!ready||!pack||running||testing)return;
+  stop();setTesting(true);
+  const token=++serial.current;
+  try{
+   const scope=globalThis as typeof globalThis&{webkitAudioContext?:typeof AudioContext};
+   const Constructor=scope.AudioContext??scope.webkitAudioContext;
+   if(!Constructor)throw Error();
+   voiceLease.current??=acquirePlaybackSession();
+   const audio=ctx.current??=new Constructor();
+   await audio.resume();
+   const buffer=await audio.decodeAudioData(Uint8Array.from(atob(pack.clips[0]),c=>c.charCodeAt(0)).buffer);
+   if(token!==serial.current)return;
+   if(audio.state!=='running'||buffer.duration>45)throw Error();
+   const node=audio.createBufferSource();node.buffer=buffer;node.connect(audio.destination);source.current=node;
+   node.onended=()=>{if(token===serial.current){stop();setTesting(false);report('Prueba terminada. Si la escuchaste, inicia la práctica.');}};
+   node.start();report('Reproduciendo prueba de Isabella C…');
+  }catch{if(token===serial.current){stop();setTesting(false);report('No se pudo reproducir la prueba. Comprueba el volumen y vuelve a preparar la guía.');}}
  }
  useEffect(()=>{
   const clip=ready&&enabled&&running?pack?.clips[phase]:null;
   const audio=ctx.current;
   if(!clip||!audio)return;
   const token=++serial.current;
+  voiceLease.current??=acquirePlaybackSession();
   const bytes=Uint8Array.from(atob(clip),c=>c.charCodeAt(0));
-  void audio.decodeAudioData(bytes.buffer).then(buffer=>{
+  void (resumed.current??Promise.resolve()).then(()=>audio.decodeAudioData(bytes.buffer)).then(buffer=>{
    if(serial.current!==token)return;
-   if(buffer.duration>45)throw Error();
+   if(audio.state!=='running'||buffer.duration>45)throw Error();
    const node=audio.createBufferSource();node.buffer=buffer;
-   node.connect(audio.destination);source.current=node;node.start();
+   node.connect(audio.destination);source.current=node;node.start();report('Isabella C · reproduciendo indicación.');
   }).catch(()=>{if(serial.current===token)report('No se pudo leer esta indicación. Sigue el texto de la práctica.');});
   return stop;
  },[phase,running,enabled,ready,pack,stop]);
- const controls=origin?<details open={ready}>
+ const controls=<details open={ready||!origin}>
   <summary>Isabella C · Expresiva</summary>
   <p>Prepara las indicaciones de {practices[track].name} en tu ATENEA privada. Solo se reciben frases de la guía. El audio vive en esta pestaña. Tu diario y tus claves se quedan en ATENEA.</p>
-  {ready?<label><input type="checkbox" checked={enabled} onChange={e=>enable(e.target.checked)}/> Escuchar a Isabella al empezar cada etapa</label>:!running&&<>
-  <button type="button" className="fh-action fh-action--secondary" onClick={prepare}>Preparar Isabella C en ATENEA</button>
+ {!ready&&<p role="status">Voz no preparada. Las frecuencias no incluyen narración.</p>}
+ {!origin&&!ready&&<p>Conecta ATENEA arriba o carga una guía de voz descargada previamente desde tu sitio privado.</p>}
+  {ready?<><label><input type="checkbox" checked={enabled} onChange={e=>enable(e.target.checked)}/> Escuchar a Isabella al empezar cada etapa</label>{!running&&<button type="button" disabled={testing} onClick={()=>void testVoice()} className="fh-action fh-action--secondary">{testing?'Probando voz…':'Probar voz de Isabella C'}</button>}</>:!running&&<>
+  {origin&&<button type="button" className="fh-action fh-action--secondary" onClick={prepare}>Preparar Isabella C en ATENEA</button>}
   <details><summary>Si Safari separa las pestañas</summary>
-  <p><a href={origin+'/?viva=1&inicio=2&isac=audio&track='+track} rel="noopener noreferrer" target="_blank">Preparar y descargar la guía en privado</a></p>
+  {origin&&<p><a href={origin+'/?viva=1&inicio=2&isac=audio&track='+track} rel="noopener noreferrer" target="_blank">Preparar y descargar la guía en privado</a></p>}
   <label>Cargar solo la guía de voz de esta práctica <input type="file" accept=".json,application/json" onChange={e=>{void load(e.target.files?.[0]);e.target.value='';}}/></label></details></>}
   <small role="status">{note}</small>
- </details>:null;
- return {controls,stop,unlock,clear};
+ </details>;
+ const cancel=useCallback(()=>{stop();setTesting(false);},[stop]);
+ return {controls,stop:cancel,unlock,clear,testing};
 }
 
 export default function YoSoy(){
@@ -191,7 +222,7 @@ export default function YoSoy(){
  const [choice,setChoice]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[audio,setAudio]=useState(false),[binaural,setBinaural]=useState(false),[visual,setVisual]=useState(true),[motion,setMotion]=useState(false),[visualMode,setVisualMode]=useState('geometry'),[volume,setVolume]=useState(.035),[notice,setNotice]=useState(''),[before,setBefore]=useState(5),[after,setAfter]=useState(5),[notes,setNotes]=useState('');
  const p=practices[choice],total=p.minutes*60;
  const phase=Math.min(p.steps.length-1,Math.floor(elapsed/180));
- const {controls,stop,unlock,clear}=useIsabella(pair?.origin||'',choice,running,phase);
+ const {controls,stop,unlock,clear,testing}=useIsabella(pair?.origin||'',choice,running,phase);
  const deadline=useRef(0),release=useRef<null|(()=>void)>(null),generation=useRef(0),playback=useRef<ReturnType<typeof createCcsPlayback>|null>(null),volumeRef=useRef(.035);
  const silence=useCallback(()=>{generation.current++; playback.current?.stop();playback.current=null;if(release.current){release.current();release.current=null;}},[]);
  const pause=useCallback(()=>{stop();silence();setRunning(false);},[silence,stop]);
@@ -199,6 +230,7 @@ export default function YoSoy(){
  useEffect(()=>{if(!running)return;const tick=()=>{const remaining=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));setElapsed(total-remaining);if(!remaining){pause();setNotice('Práctica completada.');complete(choice);}else if((choice===2||choice===3)&&remaining<=180&&release.current)silence();};const timer=window.setInterval(tick,250);document.addEventListener('visibilitychange',tick);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);};},[running,total,choice,pause,silence,complete]);
  async function start(){
   if(running){pause();return;}
+  if(testing)return;
   unlock();if(elapsed>=total)localId.current='';
   const offset=elapsed>=total?0:elapsed;setElapsed(offset);deadline.current=Date.now()+(total-offset)*1000;setRunning(true);setNotice('');
   if(!audio||((choice===2||choice===3)&&offset>=total-180))return;
@@ -227,7 +259,7 @@ export default function YoSoy(){
  {visual&&choice===3&&<><label>Visualización <select value={visualMode} onChange={e=>setVisualMode(e.target.value)}><option value="geometry">Geometría viva</option><option value="cymatic">Cimática simulada</option></select></label><label><input type="checkbox" checked={motion} onChange={e=>setMotion(e.target.checked)}/> Movimiento suave opcional</label><CreatorVisual stage={elapsed>=1800?3:bankAt(elapsed)} mode={visualMode} motion={motion} running={running}/></>}
  {visual&&choice!==3&&<svg viewBox="0 0 320 320" role="img" aria-label={choice===0?'Círculos concéntricos':'Flor de la Vida'} style={{width:'100%',maxHeight:300,opacity:choice===2&&elapsed>=720?.3:1}}><g fill="none" stroke="#d4af37" strokeWidth="1">{choice===0?[25,50,75,100,130].map(r=><circle key={r} cx="160" cy="160" r={r}/>):Array.from({length:25},(_,i)=>[Math.floor(i/5)-2,i%5-2]).filter(([q,r])=>Math.abs(q+r)<=2).map(([q,r])=><circle key={q+','+r} cx={160+43*(q+r/2)} cy={160+43*Math.sqrt(3)/2*r} r="43"/>)}</g><circle cx="160" cy="160" r="5" fill="#fff4ca"/></svg>}
  <h2>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</h2><p aria-live="polite">{elapsed===total?'Integra tu experiencia.':p.steps[phase]}</p>
- <button type="button" className="fh-action fh-action--primary" onClick={()=>void start()}>{running?'Pausar':elapsed>0&&elapsed<total?'Continuar':'Comenzar práctica'}</button>
+ <button type="button" className="fh-action fh-action--primary" disabled={testing} onClick={()=>void start()}>{running?'Pausar':elapsed>0&&elapsed<total?'Continuar':'Comenzar práctica'}</button>
  <button type="button" className="fh-action fh-action--secondary" onClick={reset}>Detener y reiniciar</button>
  <p>Audio voluntario a volumen cómodo. Puedes bloquear la pantalla; la continuidad depende del navegador y del sistema operativo. Las frecuencias y figuras son acompañamientos contemplativos, no protección energética ni tratamiento.</p>
  {!pair&&<><h2>Registro personal</h2><label>Claridad antes: {before}/10 <input type="range" min="0" max="10" value={before} onChange={e=>setBefore(Number(e.target.value))}/></label><label>Claridad después: {after}/10 <input type="range" min="0" max="10" value={after} onChange={e=>setAfter(Number(e.target.value))}/></label><label>Observaciones <textarea value={notes} onChange={e=>setNotes(e.target.value)} rows={3}/></label><button className="fh-action fh-action--secondary" onClick={save}>Guardar registro local</button></>}<p role="status">{notice}</p>
