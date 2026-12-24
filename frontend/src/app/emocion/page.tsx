@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-const guides=[["Siente los pies. Sin forzar una emoción, ¿cómo llegas a este día?","¿Qué cualidad eliges encarnar hoy?","Imagina una escena dentro de noventa días. ¿Qué detalle te permitiría comprobar el avance?","Observa tu voz y tu postura en esa escena. ¿Qué sensación quieres traer al presente?","Recuerda un obstáculo anterior. ¿Qué señal reconocerás antes de repetirlo?","Ensaya la ruta principal y una alternativa. Si aparece la señal, ¿qué harás?","Vuelve al presente. ¿Qué acción harás hoy y qué evidencia dejará?"],["Haz una pausa. Nota tu emoción. Recuerda lo aprendido y separa los hechos de lo que imaginas. ¿Qué decides hacer ahora?"],["Afloja los hombros y siente el cuerpo. ¿Qué emoción sigue contigo?","Recuerda la escena que imaginaste al comenzar el día. ¿Qué esperabas que sucediera?","¿Qué hiciste realmente y qué resultado puedes comprobar?","¿Qué señal reconociste o pasaste por alto?","Imagina que vuelve a aparecer esa señal. ¿Qué harás de otra manera mañana?","Vuelve a tu respiración. ¿Qué puedes dejar en pausa esta noche?"]];
+const guides=[["Siente los pies. Sin forzar una emoción, ¿cómo llegas a este día?","¿Qué cualidad eliges encarnar hoy?","Imagina una escena dentro de noventa días. ¿Qué detalle te permitiría comprobar el avance?","Observa tu voz y tu postura en esa escena. ¿Qué sensación quieres traer al presente?","Recuerda un obstáculo anterior. ¿Qué señal reconocerás antes de repetirlo?","Ensaya la ruta principal y una alternativa. Si aparece la señal, ¿qué harás?","Vuelve al presente. ¿Qué acción harás hoy y qué evidencia dejará?"],["Haz una pausa. Nota tu emoción. Recuerda lo aprendido y separa los hechos de lo que imaginas. ¿Qué decides hacer ahora?"],["Afloja los hombros y siente el cuerpo. ¿Qué emoción sigue contigo?","Recuerda la escena que imaginaste al comenzar el día. ¿Qué esperabas que sucediera?","¿Qué hiciste realmente y qué resultado puedes comprobar?","¿Qué señal reconociste o pasaste por alto?","Imagina que vuelve a aparecer esa señal. ¿Qué harás de otra manera mañana?","Vuelve a tu respiración. ¿Qué puedes dejar en pausa esta noche?"],["Siente los pies, suelta la mandíbula y respira a tu ritmo. YO SOY. Observa sin corregirte. ¿Qué emoción reconoces ahora?","Abre la atención al cuerpo y los sonidos. Recuerda una situación parecida. ¿Qué señal podrías estar pasando por alto hoy?","Imagina tres futuros. Uno que deseas, otro si sigues igual y una alternativa inesperada. ¿Cómo sería cada uno?","Elige una escena y observa tu postura y tu voz. ¿Qué cualidad de esa versión de ti puedes encarnar ahora?","Recorre hacia atrás el camino desde esa escena. Identifica un obstáculo y la decisión que lo resuelve. ¿Qué paso darás hoy y cómo lo comprobarás?","Recuerda lo aprendido. Imagina que aparece la señal y ensaya tu alternativa. ¿Qué harás cuando la reconozcas?"]];
 const tracks = [
   {id:"manana", label:"Mañana", time:"7 min", title:"Elige tu intención", cue:"Imagina una señal concreta de avance. ¿Qué obstáculo podrías encontrar y qué harás al reconocerlo?", color:"#f6cf8f", hz:220},
   {id:"dia", label:"Día", time:"30 s", title:"Antes de decidir", cue:"Siente los pies. ¿Qué sabes con certeza y qué impulso puedes dejar pasar antes de actuar?", color:"#91e4cd", hz:264},
   {id:"noche", label:"Noche", time:"5 min", title:"Reconoce lo aprendido", cue:"Recuerda una acción de hoy. ¿Qué ocurrió en realidad y qué quieres recordar mañana?", color:"#c8baff", hz:196},
+  {id:"kushi", label:"Kushi", time:"12 min", title:"Memoria del Futuro", cue:"Seis fases de dos minutos inspiradas en Michio Kushi. Observa tu emoción, imagina tres desenlaces y ensaya una decisión concreta.", color:"#f7c2a3", hz:220},
 ];
 
 function site(value:string) {
@@ -81,7 +82,7 @@ export default function Emocion() {
     let home=site(params.get("atenea")||"");
     if(!home)try{home=site((sessionStorage.getItem("fh.genesis.v1")||"").split("|")[0]);}catch{}
     if(params.has("atenea"))history.replaceState(history.state,"",location.pathname+location.search);
-    const frame=requestAnimationFrame(()=>{setAddress(home);const h=new Date().getHours();choose(h<5||h>=19?2:h<12?0:1);});
+    const frame=requestAnimationFrame(()=>{setAddress(home);const h=new Date().getHours();choose(params.get("ritmo")==="kushi"?3:h<5||h>=19?2:h<12?0:1);});
     const stop=()=>{if(document.hidden){void ctx.current?.close();ctx.current=null;setPlaying(false);}};
     document.addEventListener("visibilitychange",stop);
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener("visibilitychange",stop);void ctx.current?.close();ctx.current=null;};
@@ -106,7 +107,7 @@ export default function Emocion() {
   return <section style={{maxWidth:580,margin:"20px auto",padding:"22px 16px",borderRadius:26,background:"#0c1426",color:"#e5eefc",lineHeight:1.5}}>
     <small style={{color:track.color,letterSpacing:2}}>FREQUENCY HEALER · ISABELLA C</small>
     <h1 style={{font:"32px Georgia,serif",margin:"14px 0 20px"}}>Emoción y visualización</h1>
-    <div style={{display:"flex",gap:6}}>{tracks.map((p,i)=><button type="button" key={p.id} aria-pressed={index===i} style={{...button,flex:1,padding:"11px 3px",...(index===i?{color:"#142035",background:p.color}:{})}} onClick={()=>{silence();choose(i);}}>{p.label}<br/><small>{p.time}</small></button>)}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{tracks.map((p,i)=><button type="button" key={p.id} aria-pressed={index===i} style={{...button,flex:1,padding:"11px 3px",...(index===i?{color:"#142035",background:p.color}:{})}} onClick={()=>{silence();choose(i);}}>{p.label}<br/><small>{p.time}</small></button>)}</div>
     <div aria-live="polite" style={{padding:"15px 0"}}>
       <h2 style={{color:track.color,font:"25px Georgia,serif"}}>{track.title}</h2>
       <p>{track.cue}</p>
@@ -114,7 +115,7 @@ export default function Emocion() {
     <button type="button" style={{...button,width:"100%"}} onClick={listen}>{playing?"Detener tono":"Preparación sonora · 30 s · "+track.hz+" Hz"}</button>
     <p role="status" style={{fontSize:14,margin:"8px 0 20px"}}>{error||"Tono opcional a volumen bajo. Termina al abrir la guía privada."}</p>
     <h2 style={{fontSize:19}}>Memoria del Futuro</h2>
-    <p style={{fontSize:15}}>Isabella te guía por voz en ATENEA. Las tres prácticas se guardan en una única ficha diaria de Génesis al confirmar tus respuestas.</p>
+    <p style={{fontSize:15}}>Isabella te guía por voz en ATENEA. Las prácticas del día se guardan en una única ficha diaria de Génesis al confirmar tus respuestas.</p>
     <details open={!origin}><summary style={{cursor:"pointer",overflowWrap:"anywhere"}}>{origin||"Conecta tu ATENEA privada"}</summary>
       <label>Dirección de tu sitio de ATENEA<input type="url" autoComplete="off" placeholder="https://…chatgpt.site" value={address} onChange={e=>setAddress(e.target.value)} style={{...button,width:"100%",boxSizing:"border-box",margin:"10px 0"}}/></label>
     </details>
