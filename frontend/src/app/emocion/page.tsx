@@ -121,6 +121,7 @@ export default function Emocion() {
     </details>
     {origin?<a href={origin+"/?viva=1&inicio=2&tres=1&ritmo="+track.id} referrerPolicy="no-referrer" onClick={silence} style={{...button,display:"block",textAlign:"center",background:track.color,color:"#10192c",fontWeight:700,marginTop:14}}>Abrir con Isabella C · {track.label}</a>:<small>Introduce la dirección de tu ATENEA para activar la voz y el guardado. Aquí no se guardan respuestas.</small>}
     {origin&&<VoiceGuide key={origin+index} origin={origin} index={index} stop={silence}/>}
+    <a href="/plasma.html" onClick={silence} style={{display:"block",marginTop:20,color:"#d6e8fc"}}>Plasma y fotones oscuros · Laboratorio</a>
     <Link href="/yo-soy" style={{display:"block",marginTop:20,color:"#d6e8fc"}}>Volver a YO SOY</Link>
   </section>;
 }

@@ -1,0 +1,80 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frequency Healer · Plasma y fotones oscuros</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081521;color:#eaf3f6;font:16px/1.48 system-ui,sans-serif;--a:#7debd1;--b:#fac489;--line:#304354}main{max-width:880px;margin:auto;padding:30px clamp(16px,4vw,36px)}header{display:flex;justify-content:space-between;align-items:center;color:var(--a);letter-spacing:3px;font-size:12px;font-weight:700}header span{color:#a3b9cd;font-weight:400;letter-spacing:0}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.06;letter-spacing:-.03em;margin:22px 0 12px}h1{font-size:clamp(36px,6vw,57px)}h2{font-size:32px}p,small,details{color:#b5cad8}p{margin:10px 0 18px}section{padding:10px 0 24px;border-bottom:1px solid var(--line)}.flex{display:flex;flex-wrap:wrap;align-items:center;gap:8px}button,input{font:inherit;color:inherit;accent-color:var(--a)}button,input[type=number]{background:#102537;border:1px solid #395366;border-radius:9px;padding:10px 12px;min-height:44px;cursor:pointer}button[aria-pressed=true]{color:#09202b;background:var(--a);border-color:transparent}input[type=number]{width:132px;font-size:22px;font-variant-numeric:tabular-nums}input[type=range]{width:100%;margin:12px 0;height:26px}label{cursor:pointer}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.pair div{padding:14px;background:#102536;border-top:2px solid var(--a);border-radius:3px 3px 10px 10px}.pair div+div{border-color:var(--b)}b,output{color:var(--a)}.pair div+div output,.gold{color:var(--b)}output{display:block;font-size:clamp(20px,4vw,32px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}.pair p{font-size:14px;margin-bottom:0}canvas{display:block;width:100%;height:250px;margin:16px 0;background:#0c1e2d;border-radius:12px}summary{cursor:pointer}a{color:var(--a)}footer{margin:22px 0;color:#afc5d3;font-size:14px}#note{border-left:2px solid #7debd1;padding-left:14px}#controls label{display:flex;align-items:center;min-height:44px;margin-right:12px}input[type=checkbox]{width:19px;height:19px;margin-right:8px}small{font-size:13px}@media(max-width:490px){.pair{gap:7px}.pair div{padding:11px}.pair p{font-size:13px}.flex button{font-size:14px;padding:9px}.pair output{font-size:21px}header{letter-spacing:2px}}
+</style>
+<main><header><a href="/" style="text-decoration:none;letter-spacing:1px">Frequency Healer</a> <span>Cuaderno de física · Simulación</span></header>
+<h1>Plasma y fotones oscuros</h1>
+<p>Si conoces el ritmo de una oscilación, ¿qué puedes deducir de su origen? Elige una frecuencia y compara dos modelos independientes.</p>
+<details style="border:1px solid #395366;border-radius:16px;padding:15px;margin:16px 0" id="guide" open><summary style="font-weight:600;color:#7debd1">Practicar con Isabella C</summary>
+<p>La guía de cinco minutos y el registro en Génesis se abren en tu ATENEA privada. Aquí puedes explorar sin guardar.</p>
+<label for="home">Dirección de tu ATENEA</label>
+<input id="home" type="url" autocomplete="off" autocapitalize="none" placeholder="https://…chatgpt.site" style="display:block;width:100%;margin:10px 0">
+<a id="openLab" hidden rel="noreferrer noopener" referrerpolicy="no-referrer" style="color:#081521;font-weight:650;text-decoration:none"><span style="display:block;background:#7debd1;padding:13px;border-radius:10px;text-align:center">Abrir guía privada en ATENEA</span></a><small id="help">Usa la dirección de tu sitio privado de ChatGPT.</small></details>
+<section><b>Calcula la densidad del plasma</b><p>Prueba 528 Hz y después 1056 Hz. ¿Qué ocurre con la densidad cuando duplicas la frecuencia? Compara el resultado con la energía de un fotón oscuro hipotético.</p>
+<div class="flex"><input id="freq" type="number" inputmode="decimal" min="1" max="3000" step="any" value="528" aria-label="Frecuencia de 1 a 3000 Hz"><strong>Hz</strong></div>
+<input type="range" min="1" max="3000" step="0.01" value="528" id="slide" aria-label="Frecuencia en Hz">
+<div id="presets" class="flex"></div>
+<div class="pair" aria-live="polite"><div>Plasma ideal<output id="density"></output><small>electrones por m³</small><p>Densidad necesaria si se midió la oscilación colectiva de electrones libres.</p></div><div>Campo hipotético<output id="energy"></output><small>picoelectronvoltios</small><p>Energía en reposo si se tratara de un campo masivo de movimiento lento.</p></div></div>
+<p id="note"></p>
+<details><summary>Cómo interpretar las ecuaciones</summary><p>Para el plasma electrónico frío, homogéneo, sin campo magnético ni colisiones, nₑ ≈ (f / 8.97866)² en m⁻³ con f en Hz. La ecuación de la fotografía expresa ωₚ = 2πf.</p><p>Para el campo hipotético, mc² ≈ hf. Aquí h ≈ 0.004135668 peV·s. La coincidencia de energías puede favorecer la conversión en modelos con mezcla. No establece la existencia del campo ni la potencia de una señal. Ningún valor identifica por sí solo una partícula.</p></details></section>
+<section><h2>¿Qué señal comparten?</h2>
+<p>Dos sensores virtuales reciben ruido independiente. Uno recibe además una interferencia local de 525 Hz. Prueba qué pasa al apagar la señal de prueba y encender una interferencia común.</p>
+<div id="controls" class="flex"><label><input id="test" type="checkbox" checked>Prueba de 528 Hz</label><label><input id="inter" type="checkbox">Interferencia común de 540 Hz</label></div>
+<div class="flex" id="counts"><small>Promediar registros</small></div>
+<canvas id="chart" role="img" aria-label="Espectros de dos sensores sintéticos, de 510 a 550 Hz"></canvas>
+<div class="flex"><b>Sensor A</b> <b class="gold">Sensor B</b> <small>Amplitud relativa · Frecuencia en Hz</small></div>
+<p id="peaks" aria-live="polite"></p><button id="repeat">Generar otro ruido</button>
+<p>Una interferencia compartida también aparece en ambos sensores. Para identificar el origen hacen falta controles independientes. Este ejercicio usa una banda fija, separada de la calculadora.</p>
+<details><summary>Qué se está calculando</summary><p>Cada registro contiene un segundo de datos simulados a 2,048 muestras por segundo. Se calcula la amplitud de Fourier a intervalos de 1 Hz tras promediar las señales en el tiempo con fase fija. La señal de prueba tiene amplitud 0.08, la interferencia local 0.17 y la común 0.12. El ruido es uniforme entre −3 y 3 en cada muestra. Se muestran los máximos de la banda. No se realiza una prueba de significancia. Un campo físico real puede perder coherencia y cambiar de fase.</p></details></section>
+<footer>Cálculos locales. No accede a sensores, micrófono ni registros de Génesis. La simulación no reproduce audio.<p>Fuentes para profundizar</p>
+<a href="https://science.nasa.gov/science-research/planetary-science/01nov_ismsounds/">NASA · Voyager 1</a> · <a href="https://doi.org/10.1103/PhysRevLett.125.221303">Caputo y cols. · Conversión resonante</a> · <a href="https://doi.org/10.1038/s41467-024-47566-0">Jiang y cols. · Magnetómetros</a> · <a href="https://doi.org/10.1103/kw4j-8v12">Búsqueda geomagnética de 2026</a></footer></main>
+<script>
+function valid(s){
+ try{const u=new URL(s.trim());if(u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.chatgpt\.site$/.test(u.hostname))return u.origin}catch{}
+ return ''
+}
+const home=document.getElementById('home'), go=document.getElementById('openLab'),help=document.getElementById('help');
+function link(){
+ const site=valid(home.value);
+ go.hidden=!site;go.removeAttribute('href');
+ if(site)go.href=site+'/?viva=1&inicio=2&tres=1&ritmo=plasma';
+ help.textContent=site?'Destino privado · '+site+' · Solo se guardan los pasos que confirmes.':'Usa la dirección de tu sitio privado de ChatGPT.';
+}
+home.oninput=link;
+try{home.value=valid((sessionStorage.getItem('fh.genesis.v1')||'').split('|')[0])}catch{}
+link();
+</script><script>
+const el=id=>document.getElementById(id),fmt=(v,d)=>v.toLocaleString('es-MX',{maximumFractionDigits:d}),freq=el('freq'),slide=el('slide');
+function btn(parent,label,action){let b=document.createElement('button');b.textContent=label;b.onclick=action;el(parent).append(b);return b}
+const options=[7.8,33,432,525,528,999,1056,1998,2600];
+const presets=options.map(f=>btn('presets',f===2600?'Voyager 1 · 2600':f,()=>update(f)));
+function update(f,typing=false){
+if(!typing)freq.value=f;
+const ok=f>=1&&f<=3000;
+if(ok)slide.value=f;
+presets.forEach((b,i)=>b.setAttribute('aria-pressed',f===options[i]));
+el('density').textContent=ok?fmt((f/8.9786628)**2,f<20?4:1):'—';
+el('energy').textContent=ok?fmt(f*0.004135667696,5):'—';
+el('note').textContent=!ok?'Ingresa un valor de 1 a 3000 Hz.':f===2600?'Voyager 1 midió un campo eléctrico oscilante cerca de 2600 Hz. La primera columna recupera la densidad interestelar aproximada publicada, 0.08 electrones por cm³. La segunda es solo una equivalencia hipotética.':f===7.8?'Cerca de 7.8 Hz aparece una resonancia electromagnética natural de la cavidad Tierra–ionosfera, excitada por rayos. Esa frecuencia por sí sola no indica materia oscura.':'Si este valor proviene de un tono de audio, solo conocemos el ritmo de variación de la presión acústica. Ambas columnas son cálculos condicionales.'}
+freq.oninput=()=>update(+freq.value,true);slide.oninput=()=>update(+slide.value);update(528);
+let count=16,seed=783,curves;const nums=[1,16,64],counts=nums.map(n=>btn('counts',n,()=>{count=n;run()}));
+function run(){
+counts.forEach((b,i)=>b.setAttribute('aria-pressed',count===nums[i]));
+let s=seed,N=2048,T=2*Math.PI/N;
+function noise(){s=(Math.imul(s,1664525)+1013904223)>>>0;return 6*(s/4294967296-.5)}
+curves=[0,1].map(ch=>{let data=new Float64Array(N);
+for(let j=0;j<count;j++)for(let i=0;i<N;i++)data[i]+=noise()/count;
+for(let i=0;i<N;i++)data[i]+=(ch?0:.17*Math.sin(525*T*i))+(el('test').checked?.08*Math.sin(528*T*i):0)+(el('inter').checked?.12*Math.sin(540*T*i):0);
+return Array.from({length:41},(_,k)=>{let a=0,b=0;for(let i=0;i<N;i++){let p=(510+k)*T*i;a+=data[i]*Math.cos(p);b+=data[i]*Math.sin(p)}return 2*Math.hypot(a,b)/N})});
+const [a,b]=curves.map(c=>c.indexOf(Math.max(...c))+510);
+el('peaks').textContent='Máximos individuales de A y B a '+a+' y '+b+' Hz. En 528 Hz, las amplitudes son '+curves.map(c=>c[18].toFixed(3)).join(' y ')+'.';draw()}
+function draw(){
+let c=el('chart'),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;c.width=w*d;c.height=h*d;let g=c.getContext('2d');g.scale(d,d);
+let x=i=>32+(w-54)*i/40,top=Math.max(.2,Math.ceil(10*Math.max(...curves.flat()))/10),y=v=>h-32-(h-64)*v/top;g.font='12px system-ui';g.fillStyle='#b5cad8';g.textAlign='center';
+for(let i=0;i<=40;i+=10)g.fillText(510+i,x(i),h-10);
+for(let i=0;i<=2;i++){let v=top*i/2;g.fillText(+v.toFixed(2),14,y(v)+4);g.fillStyle='#284054';g.fillRect(x(0),y(v),w-54,1);g.fillStyle='#b5cad8'}
+for(let k of [15,18,30]){g.fillStyle='#567388';g.fillRect(x(k),30,1,h-62);g.fillStyle='#d7e8ff';g.textAlign=k===15?'right':k===18?'left':'center';g.fillText(k+510,x(k),20)}
+curves.forEach((ar,j)=>{g.strokeStyle=j?'#fac489':'#7debd1';g.lineWidth=2;g.beginPath();ar.forEach((v,i)=>g.lineTo(x(i),y(v)));g.stroke()})}
+el('test').onchange=el('inter').onchange=run;el('repeat').onclick=()=>{seed++;run()};window.onresize=draw;run();
+</script></html>

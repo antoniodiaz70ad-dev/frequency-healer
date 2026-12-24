@@ -53,6 +53,13 @@ const productModes = [
     HARMONIC_ENABLED ? "Abrir laboratorio" : "Entrar a la app",
   ],
   [
+    "Plasma y fotones oscuros",
+    "Simulación interactiva",
+    "Calcula densidades y distingue una señal del ruido. Puedes continuar en tu ATENEA privada con Isabella C.",
+    "/plasma.html",
+    "Explorar el plasma",
+  ],
+  [
     "Respiración y atención",
     "Para practicar con presencia",
     "Explora una guía respiratoria, un péndulo armónico educativo y un programa personal de 14 días.",
@@ -295,9 +302,11 @@ export default function LandingPage() {
               <p className={styles.modeEyebrow}>{eyebrow}</p>
               <h3>{title}</h3>
               <p>{text}</p>
-              <Link href={href} prefetch={false}>
-                {cta} <Arrow />
-              </Link>
+              {href === "/plasma.html" ? <a href={href}>{cta}</a> : (
+                <Link href={href} prefetch={false}>
+                  {cta} <Arrow />
+                </Link>
+              )}
             </article>
           ))}
         </div>
