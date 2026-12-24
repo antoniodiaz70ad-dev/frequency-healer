@@ -1,0 +1,125 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+
+const guides=[["Siente los pies. Sin forzar una emoción, ¿cómo llegas a este día?","¿Qué cualidad eliges encarnar hoy?","Imagina una escena dentro de noventa días. ¿Qué detalle te permitiría comprobar el avance?","Observa tu voz y tu postura en esa escena. ¿Qué sensación quieres traer al presente?","Recuerda un obstáculo anterior. ¿Qué señal reconocerás antes de repetirlo?","Ensaya la ruta principal y una alternativa. Si aparece la señal, ¿qué harás?","Vuelve al presente. ¿Qué acción harás hoy y qué evidencia dejará?"],["Haz una pausa. Nota tu emoción. Recuerda lo aprendido y separa los hechos de lo que imaginas. ¿Qué decides hacer ahora?"],["Afloja los hombros y siente el cuerpo. ¿Qué emoción sigue contigo?","Recuerda la escena que imaginaste al comenzar el día. ¿Qué esperabas que sucediera?","¿Qué hiciste realmente y qué resultado puedes comprobar?","¿Qué señal reconociste o pasaste por alto?","Imagina que vuelve a aparecer esa señal. ¿Qué harás de otra manera mañana?","Vuelve a tu respiración. ¿Qué puedes dejar en pausa esta noche?"]];
+const tracks = [
+  {id:"manana", label:"Mañana", time:"7 min", title:"Elige tu intención", cue:"Imagina una señal concreta de avance. ¿Qué obstáculo podrías encontrar y qué harás al reconocerlo?", color:"#f6cf8f", hz:220},
+  {id:"dia", label:"Día", time:"30 s", title:"Antes de decidir", cue:"Siente los pies. ¿Qué sabes con certeza y qué impulso puedes dejar pasar antes de actuar?", color:"#91e4cd", hz:264},
+  {id:"noche", label:"Noche", time:"5 min", title:"Reconoce lo aprendido", cue:"Recuerda una acción de hoy. ¿Qué ocurrió en realidad y qué quieres recordar mañana?", color:"#c8baff", hz:196},
+];
+
+function site(value:string) {
+  try {
+    const u=new URL(value.trim());
+    if(u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.chatgpt\.site$/.test(u.hostname)) return u.origin;
+  } catch {}
+  return "";
+}
+
+function VoiceGuide({origin,index,stop}:{origin:string;index:number;stop:()=>void}){
+  const [clips,save]=useState<string[]>([]);
+  const [message,report]=useState("");
+  const [step,move]=useState(0);
+  const pending=useRef<{win:Window;nonce:string}|null>(null);
+  const player=useRef<HTMLAudioElement>(null);
+  const track=index+4;
+  const install=useCallback((pack:unknown)=>{
+    const p=pack as {schema:string;track:number;clips:unknown[]};
+    if(p?.schema!=="fh.isabella.c.1"||p.track!==track||!Array.isArray(p.clips)||p.clips.length!==guides[index].length||!p.clips.every(c=>typeof c==="string"&&c.length>0&&c.length<=800000&&/^[a-zA-Z0-9+/]+=*$/.test(c)))return false;
+    save(p.clips as string[]);move(0);report("Isabella C lista. Pulsa reproducir para cada paso.");return true;
+  },[index,track]);
+  useEffect(()=>{
+    function receive(e:MessageEvent){
+      const req=pending.current;
+      if(!req||e.origin!==origin||req.win!==e.source||e.data?.nonce!==req.nonce)return;
+      if(e.data.type==="isa-ready")req.win.postMessage({type:"isa-accept",nonce:req.nonce},origin);
+      if(e.data.type==="isa-clips"&&install(e.data.pack)){
+        req.win.postMessage({type:"isa-received",nonce:req.nonce},origin);
+        pending.current=null;
+      }
+    }
+    window.addEventListener("message",receive);
+    return ()=>{window.removeEventListener("message",receive);pending.current=null;};
+  },[origin,install]);
+  const url=origin+"/?viva=1&inicio=2&isac=audio&track="+track;
+  function prepare(){
+    stop();
+    const nonce=crypto.randomUUID(),win=window.open(url+"#isa-link="+nonce,"_blank");
+    if(win)pending.current={win,nonce};
+    report("Autoriza las preguntas fijas en ATENEA. Si Safari separa las pestañas, descarga y carga la guía.");
+  }
+  const guide=guides[index];
+  const control={padding:11,background:"#142238",color:"#e8f4ff",borderRadius:12,border:"1px solid #637493",fontSize:16};
+  return <details style={{marginTop:16}}><summary style={{cursor:"pointer"}}>Escuchar aquí · Guía sin registro</summary>
+    <p>Para guardar tus respuestas usa «Abrir con Isabella C». El ensayo aquí reproduce solo las preguntas y no escribe en Génesis.</p>
+    {!clips.length&&<><button type="button" style={control} onClick={prepare}>Preparar voz en ATENEA</button>
+    <p><a href={url} target="_blank" rel="noopener noreferrer" style={{color:"#d6e8fc"}}>Descargar guía de voz en ATENEA</a></p>
+    <label>Cargar guía de esta franja<input type="file" accept=".json" style={{width:"100%"}} onChange={async e=>{
+      const file=e.target.files?.[0];if(!file)return;
+      try{if(file.size>6000000||!install(JSON.parse(await file.text())))throw Error();}catch{report("Elige el archivo de esta práctica y franja.");}
+    }}/></label></>}
+    <p role="status">{message}</p>
+    <p>{step+1} / {guide.length} · {guide[step]}</p>
+    {clips.length>0&&<audio ref={player} onPlay={stop} controls style={{width:"100%"}} src={"data:audio/mpeg;base64,"+clips[step]}/>}
+    <div style={{display:"flex",justifyContent:"space-between",gap:8}}>
+      <button style={control} disabled={!step} onClick={()=>move(step-1)}>Anterior</button>
+      <button style={control} disabled={step===guide.length-1} onClick={()=>move(step+1)}>Siguiente</button>
+    </div>
+  </details>;
+}
+
+export default function Emocion() {
+  const [index,choose]=useState(0);
+  const [address,setAddress]=useState("");
+  const [playing,setPlaying]=useState(false);
+  const [error,setError]=useState("");
+  const ctx=useRef<AudioContext|null>(null);
+  const track=tracks[index], origin=site(address);
+  useEffect(()=>{
+    const params=new URLSearchParams(location.hash.slice(1));
+    let home=site(params.get("atenea")||"");
+    if(!home)try{home=site((sessionStorage.getItem("fh.genesis.v1")||"").split("|")[0]);}catch{}
+    if(params.has("atenea"))history.replaceState(history.state,"",location.pathname+location.search);
+    const frame=requestAnimationFrame(()=>{setAddress(home);const h=new Date().getHours();choose(h<5||h>=19?2:h<12?0:1);});
+    const stop=()=>{if(document.hidden){void ctx.current?.close();ctx.current=null;setPlaying(false);}};
+    document.addEventListener("visibilitychange",stop);
+    return ()=>{cancelAnimationFrame(frame);document.removeEventListener("visibilitychange",stop);void ctx.current?.close();ctx.current=null;};
+  },[]);
+  function silence(){void ctx.current?.close();ctx.current=null;setPlaying(false);}
+  async function listen(){
+    setError("");
+    if(ctx.current){silence();return;}
+    try{
+      const audio=new AudioContext();ctx.current=audio;
+      await audio.resume();if(ctx.current!==audio)return;
+      const t=audio.currentTime, osc=audio.createOscillator(),gain=audio.createGain();
+      osc.frequency.value=track.hz;
+      gain.gain.setValueAtTime(0,t);
+      for(let n=0;n<3;n++){gain.gain.linearRampToValueAtTime(.028,t+10*n+4);gain.gain.linearRampToValueAtTime(0,t+10*n+10);}
+      osc.connect(gain).connect(audio.destination);
+      osc.onended=()=>{if(ctx.current===audio)silence();};
+      osc.start();osc.stop(t+30);setPlaying(true);
+    }catch{silence();setError("El tono no está disponible. Puedes continuar en silencio.");}
+  }
+  const button={padding:"13px 10px",borderRadius:16,border:"1px solid #45516c",fontSize:16,cursor:"pointer",color:"#edf3fc",background:"#172139"};
+  return <section style={{maxWidth:580,margin:"20px auto",padding:"22px 16px",borderRadius:26,background:"#0c1426",color:"#e5eefc",lineHeight:1.5}}>
+    <small style={{color:track.color,letterSpacing:2}}>FREQUENCY HEALER · ISABELLA C</small>
+    <h1 style={{font:"32px Georgia,serif",margin:"14px 0 20px"}}>Emoción y visualización</h1>
+    <div style={{display:"flex",gap:6}}>{tracks.map((p,i)=><button type="button" key={p.id} aria-pressed={index===i} style={{...button,flex:1,padding:"11px 3px",...(index===i?{color:"#142035",background:p.color}:{})}} onClick={()=>{silence();choose(i);}}>{p.label}<br/><small>{p.time}</small></button>)}</div>
+    <div aria-live="polite" style={{padding:"15px 0"}}>
+      <h2 style={{color:track.color,font:"25px Georgia,serif"}}>{track.title}</h2>
+      <p>{track.cue}</p>
+    </div>
+    <button type="button" style={{...button,width:"100%"}} onClick={listen}>{playing?"Detener tono":"Preparación sonora · 30 s · "+track.hz+" Hz"}</button>
+    <p role="status" style={{fontSize:14,margin:"8px 0 20px"}}>{error||"Tono opcional a volumen bajo. Termina al abrir la guía privada."}</p>
+    <h2 style={{fontSize:19}}>Memoria del Futuro</h2>
+    <p style={{fontSize:15}}>Isabella te guía por voz en ATENEA. Las tres prácticas se guardan en una única ficha diaria de Génesis al confirmar tus respuestas.</p>
+    <details open={!origin}><summary style={{cursor:"pointer",overflowWrap:"anywhere"}}>{origin||"Conecta tu ATENEA privada"}</summary>
+      <label>Dirección de tu sitio de ATENEA<input type="url" autoComplete="off" placeholder="https://…chatgpt.site" value={address} onChange={e=>setAddress(e.target.value)} style={{...button,width:"100%",boxSizing:"border-box",margin:"10px 0"}}/></label>
+    </details>
+    {origin?<a href={origin+"/?viva=1&inicio=2&tres=1&ritmo="+track.id} referrerPolicy="no-referrer" onClick={silence} style={{...button,display:"block",textAlign:"center",background:track.color,color:"#10192c",fontWeight:700,marginTop:14}}>Abrir con Isabella C · {track.label}</a>:<small>Introduce la dirección de tu ATENEA para activar la voz y el guardado. Aquí no se guardan respuestas.</small>}
+    {origin&&<VoiceGuide key={origin+index} origin={origin} index={index} stop={silence}/>}
+    <Link href="/yo-soy" style={{display:"block",marginTop:20,color:"#d6e8fc"}}>Volver a YO SOY</Link>
+  </section>;
+}
