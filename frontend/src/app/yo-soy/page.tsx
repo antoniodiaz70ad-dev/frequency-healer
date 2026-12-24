@@ -214,6 +214,7 @@ export default function YoSoy(){
  function save(){try{const key='fh.ccs.records.v1';const records=JSON.parse(localStorage.getItem(key)??'[]');if(!Array.isArray(records))throw Error();const id=localId.current||crypto.randomUUID();localId.current=id;localStorage.setItem(key,JSON.stringify([...records.filter(r=>r?.id!==id),{id,date:new Date().toISOString(),practice:p.name,elapsed,before,after,notes}].slice(-200)));setNotice('Registro guardado en este navegador.');}catch{setNotice('No se pudo guardar. Conserva tus notas por separado.');}}
  const remaining=total-elapsed;
  return <section className={styles.practice}><header><h1>YO SOY · CCS</h1><p>Creación Consciente Soberana. Elige una práctica, observa y registra tu experiencia.</p></header>
+ {!running&&<Link href={pair?'/emocion#atenea='+encodeURIComponent(pair.origin):'/emocion'} style={{display:'block',padding:'12px 16px',border:'1px solid #887754',borderRadius:18,color:'#f6cf8f'}}>Emoción y visualización · Mañana, día y noche</Link>}
  <div className={styles.instrument}><div className={styles.controls}>
  {pair?<aside><strong>Génesis · Conexión para una práctica</strong><p>Al terminar el reloj volverás a {pair.origin} para guardar la sesión. Añade tus observaciones allí. Una pausa no cierra el registro.</p><button type="button" className="fh-action fh-action--secondary" onClick={()=>{clear();disconnect();}}>Desconectar</button></aside>:<ConnectGenesis locked={running||elapsed>0}/>}
  {message&&<p role="status">{message}</p>}
