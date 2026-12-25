@@ -5,6 +5,7 @@
 </style>
 <main><header><a href="/" style="text-decoration:none;letter-spacing:1px">Frequency Healer</a> <span>Cuaderno de física · Simulación</span></header>
 <h1>Plasma y fotones oscuros</h1>
+<a id="waves" href="/ondas.html" style="display:block;padding:14px;border-radius:12px;background:#7debd1;color:#061421;text-align:center;font-weight:650;text-decoration:none">Abrir laboratorio de ondas · 3D y audio</a>
 <p>Si conoces el ritmo de una oscilación, ¿qué puedes deducir de su origen? Elige una frecuencia y compara dos modelos independientes.</p>
 <details style="border:1px solid #395366;border-radius:16px;padding:15px;margin:16px 0" id="guide" open><summary style="font-weight:600;color:#7debd1">Practicar con Isabella C</summary>
 <p>La guía de cinco minutos y el registro en Génesis se abren en tu ATENEA privada. Aquí puedes explorar sin guardar.</p>
@@ -37,6 +38,7 @@ function valid(s){
 const home=document.getElementById('home'), go=document.getElementById('openLab'),help=document.getElementById('help');
 function link(){
  const site=valid(home.value);
+ document.getElementById('waves').href='/ondas.html'+(site?'#site='+encodeURIComponent(site):'');
  go.hidden=!site;go.removeAttribute('href');
  if(site)go.href=site+'/?viva=1&inicio=2&tres=1&ritmo=plasma';
  help.textContent=site?'Destino privado · '+site+' · Solo se guardan los pasos que confirmes.':'Usa la dirección de tu sitio privado de ChatGPT.';
