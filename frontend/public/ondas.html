@@ -1,0 +1,519 @@
+<!DOCTYPE html><html lang="es"><head>
+<meta charset="utf-8"><title>Laboratorio de ondas · Frequency Healer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<style>body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#061421;color:#aff3ec;font:16px system-ui}body>div{max-width:570px;margin:auto}nav{display:flex;justify-content:space-between;max-width:540px;margin:auto;padding:15px}a{color:inherit}</style></head>
+<body><nav><a href="/">Frequency Healer</a><a href="/plasma.html">Plasma</a></nav><div id="waves"></div>
+<script type="module">
+const tau=2*Math.PI
+const initial=Object.freeze({a:528,b:525,x:70,y:70,phase:0,shape:'esferas',mode:3,center:528,filter:0})
+const shapes=['esferas','toroides','cimatica'],names=['Esferas','Toroides','Cimática']
+const bounds={a:[20,3000],b:[20,3000],x:[0,100],y:[0,100],phase:[0,359],mode:[2,7],center:[20,3000],filter:[0,1]}
+const round=v=>Math.round(v*100)/100
+function checked(v){
+ const s={}
+ for(const k of Object.keys(initial)){
+  const n=v[k]
+  if(k==='shape'){if(!shapes.includes(n))throw Error('Elige una figura.')}
+  else if(!Number.isFinite(n)||n<bounds[k][0]||n>bounds[k][1]||(!['a','b','center'].includes(k)&&!Number.isInteger(n)))throw Error('Usa 20 a 3000 Hz, amplitud de 0 a 100 y fase de 0 a 359 grados.')
+  s[k]=typeof n==='number'?round(n):n
+ }
+ return s
+}
+function pack(s){return Object.values(checked(s)).join('_')}
+function unpack(str){
+ const values=String(str).split('_')
+ if(values.length!==Object.keys(initial).length||values.some(n=>!n||n.length>12))throw Error('Ajustes incompletos.')
+ const s=checked(Object.fromEntries(Object.keys(initial).map((k,i)=>[k,k==='shape'?values[i]:Number(values[i])])))
+ if(pack(s)!==str)throw Error('Revisa el enlace de ajustes.')
+ return s
+}
+function destination(raw,s){
+ try{
+  const u=new URL(raw.trim())
+  if(u.protocol==='https:'&&!u.port&&!u.username&&!u.password&&/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.chatgpt\.site$/.test(u.hostname))
+   return u.origin+'/?viva=1&inicio=2&ondas=1&ajuste='+pack(s)
+ }catch{}
+ return ''
+}
+function response(s){
+ // Normalized velocity amplitude of a driven oscillator, Q=30.
+ const gain=f=>s.filter?1/Math.hypot(1,30*(f/s.center-s.center/f)):1
+ const a=gain(s.a)*s.x/100,b=gain(s.b)*s.y/100,d=round(Math.abs(s.a-s.b)),phi=s.phase*tau/360
+ const amp=t=>Math.hypot(a+b*Math.cos(phi+tau*(s.b-s.a)*t),b*Math.sin(phi+tau*(s.b-s.a)*t))
+ return {a,b,d,phi,amp}
+}
+function inverse(s,kind,n){
+ if(!Number.isFinite(n)||n<0)throw Error('Revisa el objetivo.')
+ if(kind==='pulsos'){
+  const b=s.a-n>=20?s.a-n:s.a+n
+  if(n>30||round(n)!==n)throw Error('Elige de 0 a 30 Hz, con dos decimales como máximo.')
+  return checked({...s,b,phase:0,x:70,y:70,filter:0})
+ }
+ if(kind==='densidad'){
+  if(n<.01||n>25)throw Error('Usa un factor entre 0.01 y 25.')
+  return checked({...s,b:s.a*Math.sqrt(n),phase:0,filter:0})
+ }
+ if(kind==='cancelar'||kind==='sumar')return checked({...s,b:s.a,phase:kind==='cancelar'?180:0,x:s.x||70,y:s.x||70})
+ throw Error('Objetivo desconocido.')
+}
+function describe(s){
+ const r=response(s),shape=names[shapes.indexOf(s.shape)]
+ let result=!r.a||!r.b?(!r.a&&!r.b?'Ambos canales están en silencio.':'Hay un solo canal activo.'):r.d?'La diferencia es de '+r.d+' hercios. La fase relativa cambia.':r.amp(0)<1e-7?'Las señales se cancelan en la suma. Se espera silencio.':s.phase===0?'Están en fase. Sus amplitudes se suman.':'La suma mantiene una amplitud relativa de '+round(r.amp(0))+'.'
+ return shape+'. A en '+s.a+' y B en '+s.b+' hercios. '+result+(s.filter?' Resonador centrado en '+s.center+' hercios.':'')
+}
+const norm=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/(\d),(\d)/g,'$1.$2').replace(/[¿?¡!,:;°]/g,' ').replace(/\.$/,'').replace(/\s+/g,' ').trim()
+function numbers(t){
+ const dic='cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve'.split(' ')
+ const vals=Object.fromEntries(dic.map((v,i)=>[v,i]))
+ Object.assign(vals,{treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900,mil:1000})
+ const digits=t.split(' '),out=[]
+ let part=-1
+ for(let i=0;i<digits.length;i++){
+  const w=digits[i],n=Object.hasOwn(vals,w)?vals[w]:null
+  if(w==='y'&&part>=30&&part%10===0&&part%100&&vals[digits[i+1]]>0&&vals[digits[i+1]]<10)continue
+  if(n!==null&&part>=0&&!(part%100===0&&part&&n<100||part%1000===0&&part&&n<1000||part%10===0&&part>=30&&n<10)){out.push(part);part=-1}
+  if(n!==null)part=Math.max(part,0)+n
+  else{if(part!==-1)out.push(part);part=-1;out.push(w)}
+ }
+ if(part!==-1)out.push(part)
+ return out.join(' ')
+}
+function command(s,raw){
+ const t=numbers(norm(raw).replace(/^(?:isabell?a|atenea) /,'').replace(/\b(?:dos|2) (esferas|toroides|tonos|frecuencias|canales)\b/g,'$1'))
+ if(/^(confirmar guardado|confirmo guardar|confirma el guardado|confirmar en genesis)$/.test(t))return {action:'confirm'}
+ if(/\b(no|nunca|cancela el guardado|olvida)\b/.test(t))return {action:'cancel'}
+ if(/\b(guarda|guardar|registrar|registra|anota)\b/.test(t))return {action:'save'}
+ if(/\b(detener|deten|para el sonido|silencio|silencia|apaga|pausa|parar)\b/.test(t))return {action:'stop'}
+ if(/\b(escuchar|escucha|reproduce|sonar|suena|toca los tonos)\b/.test(t)&&!/\d/.test(t))return {action:'play'}
+ if(/\b(guia|guiame|ayuda|ayudame|ejercicio|siguiente)\b/.test(t))return {action:'guide'}
+ if(/\b(reinicia|reiniciar|vuelve al inicio)\b/.test(t))return {state:{...initial}}
+ const v={...s}
+ let matched=false
+ const apply=patch=>{Object.assign(v,patch);matched=true}
+ if(/\btoroid/.test(t))apply({shape:'toroides'})
+ else if(/\bcimatic|\bchladni|\bplaca\b/.test(t))apply({shape:'cimatica'})
+ else if(/\besfera/.test(t))apply({shape:'esferas'})
+ if(/\b(duplic\w*|doble|triplic\w*|cuadruplic\w*|mitad)\b/.test(t)&&/densidad/.test(t))apply(inverse(v,'densidad',t.includes('mitad')?.5:t.includes('triplic')?3:t.includes('cuadruplic')?4:2))
+ const nums=(t.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number)
+ const first=nums[0]
+ if(/(?:pulsos|batidos|batimientos|diferencia)/.test(t)&&nums.length)apply(inverse(v,'pulsos',first))
+ else if(/amplitud|intensidad/.test(t)&&nums.length){
+  if(/\bb\b|segunda/.test(t)&&nums.length===1)apply({y:first})
+  else if(/\ba\b|primera/.test(t)&&nums.length===1)apply({x:first})
+  else apply({x:first,y:nums[1]??first})
+ }else if(/resonador|resonancia/.test(t)){
+  if(/sin |quita|desactiva/.test(t))apply({filter:0})
+  else apply({center:first??v.a,filter:1})
+ }else if(/modo/.test(t)&&nums.length)apply({mode:first,shape:'cimatica'})
+ else if(nums.length>=2)apply({a:first,b:nums[1]})
+ else if(nums.length&&!/(fase|grados)/.test(t)){
+  if(/\bb\b|segunda/.test(t))apply({b:first})
+  else if(/canal a\b|primera|frecuencia a\b|^a /.test(t))apply({a:first})
+  else if(/hercios|hz|ambas|esfera|tono|frecuencia/.test(t))apply({a:first,b:first})
+ }
+ if(/sincroniz|sincroni[cs]|aline[a]|en fase|constructiva/.test(t))apply({b:v.a,phase:0})
+ if(/oposicion|cancelacion|destructiva|cancela las ondas/.test(t))apply(inverse(v,'cancelar',0))
+ if(/fase|grados/.test(t)&&nums.length&&nums.length!==2)apply({phase:nums.at(-1)===360?0:nums.at(-1)})
+ else if(/cambia la fase/.test(t)&&!nums.length)apply({phase:(v.phase+90)%360})
+ if(matched)return {state:checked(v)}
+ if(/explica|que pasa|que sucede|que ves|que ocurre|que cambio|estado|interferencia/.test(t))return {action:'explain'}
+ throw Error('Prueba «sincroniza», «fase 180», «toroides» o «duplica la densidad».')
+}
+function mix(s,rate=44100,seconds=6){
+ const {a,b,phi}=response(s),arr=new Float32Array(rate*seconds)
+ for(let i=0;i<arr.length;i++){
+  const t=i/rate,w=Math.min(1,t/.04,(arr.length-i-1)/(rate*.04))
+  arr[i]=.055*w*(a*Math.sin(tau*s.a*t)+b*Math.sin(tau*s.b*t+phi))
+ }
+ return arr
+}
+
+// The same points move between the three geometries. Plate points follow
+// nodes of the antisymmetric sum of two square-plate modes.
+const seeds=Array.from({length:380},(_,i)=>[(i*.61803398875+.19)%1,(i*.754877666+.41)%1,(i*.569840291+.09)%1])
+function geometry(shape,m){
+ if(shape==='cimatica'){
+  const n=m-1,cos=(k,u)=>Math.cos(Math.PI*k*u),points=[]
+  function field(u,v){return cos(n,u)*cos(m,v)-cos(m,u)*cos(n,v)}
+  for(let x=0;x<90;x++)for(let y=0;y<90;y++){
+   const u=(x+.5)/90,v=(y+.5)/90,f=field(u,v)
+   if(field(u+1/90,v)*f<=0||field(u,v+1/90)*f<=0)points.push([(u-.5)*1.68,(v-.5)*1.68,0])
+  }
+  return seeds.map((_,i)=>points[Math.floor(i*points.length/seeds.length)])
+ }
+ return seeds.map(([u,v,w])=>{
+  const phi=tau*u,z=2*v-1
+  if(shape==='toroides'){
+   const r=.68+.29*Math.cos(tau*v)
+   return [r*Math.cos(phi),.29*Math.sin(tau*v),r*Math.sin(phi)]
+  }
+  const r=.96*Math.cbrt(w),k=r*Math.sqrt(1-z*z)
+  return [k*Math.cos(phi),z*r,k*Math.sin(phi)]
+ })
+}
+function scene(canvas,read){
+ const g=canvas.getContext('2d'),palette=['#64f7e1','#ffc47e'],dots=palette.map(color=>{
+  const el=document.createElement('canvas');el.width=el.height=48
+  const ctx=el.getContext('2d'),light=ctx.createRadialGradient(24,24,0,24,24,24)
+  for(const [n,c] of [[0,'#fff'],[.13,'#fff'],[.24,color],[.45,color+'58'],[1,color+'00']])light.addColorStop(n,c)
+  ctx.fillStyle=light;ctx.fillRect(0,0,48,48);return el
+ })
+ let pts=geometry(read().shape,read().mode),goal=pts,which='',yaw=.21,drag=null
+ let tick=null,last=0,time=0,phaseTime=0,visible=true,disposed=false
+ const mq=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+ let paused=!!mq?.matches
+ function draw(dt){
+  const s=read(),r=response(s),shape=s.shape,key=shape+s.mode
+  if(key!==which){which=key;goal=geometry(shape,s.mode);if(!visible||paused)pts=goal}
+  if(!g||!canvas.width||!canvas.height)return
+  time+=dt;phaseTime+=dt/8
+  if(!drag)yaw+=dt*.35
+  const step=paused?1:1-Math.exp(-dt*7)
+  pts=pts.map((v,i)=>v.map((c,j)=>c+step*(goal[i][j]-c)))
+  const w=canvas.width,h=canvas.height,unit=w/360
+  g.setTransform(unit,0,0,unit,0,0)
+  const H=h/unit,cy=(H-60)*.5,R=Math.min(68,cy-7),turn=shape==='cimatica'?0:yaw,tilt=shape==='toroides'?.68+.23*Math.sin(yaw*2):shape==='cimatica'?0:.28
+  g.clearRect(0,0,360,H)
+  const delta=tau*(s.b-s.a)*phaseTime+r.phi
+  for(let ch=0;ch<2;ch++){
+   g.save()
+   const color=palette[ch],x=ch?266:94,angle=ch?delta:0,amp=ch?r.b:r.a
+   g.translate(x,cy);g.scale(R,R)
+   const grad=g.createRadialGradient(0,0,0,0,0,1.25)
+   grad.addColorStop(0,color+'09');grad.addColorStop(.72,color+'20');grad.addColorStop(1,color+'00')
+   g.fillStyle=grad;g.fillRect(-1.3,-1.3,2.6,2.6)
+   g.lineWidth=.013;g.strokeStyle=color+'79'
+   if(shape==='cimatica')g.strokeRect(-.89,-.89,1.78,1.78)
+   else{
+    g.beginPath();g.arc(0,0,1,0,tau);g.stroke()
+    g.beginPath();g.ellipse(0,0,1,.34,-.22,0,tau);g.strokeStyle=color+'45';g.stroke()
+   }
+   const wave=.045*amp*Math.sin(time*3.2+angle)
+   const ca=Math.cos(turn),sa=Math.sin(turn),ct=Math.cos(tilt),st=Math.sin(tilt)
+   g.globalCompositeOperation='lighter'
+   for(const [a,b,c] of pts){
+    const u=a*ca+c*sa,k=c*ca-a*sa,v=b*ct-k*st,z=b*st+k*ct
+    const size=(.058+.021*z)*(.8+.34*amp)
+    g.globalAlpha=(.5+.27*z)*(.36+.64*amp)
+    g.drawImage(dots[ch],u-size+(shape==='cimatica'?0:wave),v-size,2*size,2*size)
+   }
+   g.restore()
+  }
+  // Two carriers in a short time window, plus their mono sum.
+  const base=H-27
+  g.strokeStyle='#274356';g.lineWidth=1;g.beginPath();g.moveTo(9,base);g.lineTo(351,base);g.stroke()
+  for(let n=0;n<3;n++){
+   g.beginPath();g.strokeStyle=n===2?'#f0fbff':palette[n]+'a0';g.lineWidth=n===2?1.7:1
+   for(let i=0;i<=342;i++){
+    const t=(i-171)*4/(342*Math.max(s.a,s.b)),a=r.a*Math.sin(tau*s.a*t),b=r.b*Math.sin(tau*s.b*t+delta)
+    const v=base-12*(n===0?a:n===1?b:a+b)
+    if(i===0)g.moveTo(i+9,v);else g.lineTo(i+9,v)
+   }
+   g.stroke()
+  }
+ }
+ function size(){
+  const k=Math.min(2.5,window.devicePixelRatio||1)
+  canvas.width=Math.round(canvas.clientWidth*k);canvas.height=Math.round(canvas.clientHeight*k);draw(0)
+ }
+ function step(t){
+  tick=null
+  if(!last||t-last>32){draw(last?Math.min(.08,(t-last)/1000):0);last=t}
+  schedule()
+ }
+ function schedule(){
+  if(disposed||paused||!visible||document.hidden){
+   if(tick!==null)cancelAnimationFrame(tick)
+   tick=null;last=0
+  }else if(tick===null)tick=requestAnimationFrame(step)
+ }
+ function toggle(v){paused=v;draw(0);schedule()}
+ const ro=typeof ResizeObserver==='function'?new ResizeObserver(size):null
+ const io=typeof IntersectionObserver==='function'?new IntersectionObserver(e=>{visible=e.at(-1).isIntersecting;schedule()}):null
+ ro?.observe(canvas);io?.observe(canvas)
+ canvas.onpointerdown=e=>{drag=e.clientX;canvas.setPointerCapture?.(e.pointerId)}
+ canvas.onpointermove=e=>{if(drag===null)return;yaw+=(e.clientX-drag)*.03;drag=e.clientX;draw(0)}
+ canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null}
+ document.addEventListener('visibilitychange',schedule)
+ window.addEventListener('resize',size)
+ size();schedule()
+ return {paused:()=>paused,toggle,change(){phaseTime=0;draw(0)},dispose(){disposed=true;schedule();io?.disconnect();ro?.disconnect();document.removeEventListener('visibilitychange',schedule);window.removeEventListener('resize',size)}}
+}
+
+const template=`<style>
+:host{display:block;background:#061421;color:#e5fafc;--mint:#79edda;--sun:#ffcb8e;font:16px/1.4 system-ui,sans-serif;color-scheme:dark;border-radius:22px}
+*{box-sizing:border-box} [hidden]{display:none!important}
+main{padding:14px clamp(10px,3.4vw,20px) 18px;overflow-wrap:anywhere;max-width:580px;margin:auto}
+header,.row,.pair,.toggle,.form{display:flex;align-items:center;gap:7px}
+header,.row{justify-content:space-between}
+small,summary{color:#afc7d7;font-size:14px}b{font-weight:600}h2{font:27px/1.15 Georgia,serif;margin:2px 0 9px}
+button,input,select,a{font:inherit;border:1px solid #305068;background:#112738;border-radius:12px;color:#effaff;min-height:44px;padding:9px;max-width:100%;min-width:0}
+button,a{cursor:pointer;font-weight:560;font-size:15px;touch-action:manipulation;text-align:center;text-decoration:none}
+button:disabled{opacity:.6}
+:focus-visible{outline:2px solid #ffcf96;outline-offset:2px}
+#out{margin:5px 0;font-size:15px;min-height:2.6em;color:#d8edf3}
+#close,#pause{background:none;border:0;color:var(--sun);font-size:14px;padding:4px 8px}
+#close{font-size:23px;min-width:44px}
+main>header small{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--mint)}
+.plot{border:1px solid #244159;border-radius:18px;background:linear-gradient(180deg,#0e2437,#04121e);padding:10px 0 0}
+.labels{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-weight:620;font-variant-numeric:tabular-nums}
+.labels span:first-child{color:var(--mint)}.labels span+span{color:var(--sun)}
+canvas{width:100%;display:block;height:clamp(163px,50vw,244px);touch-action:pan-y;cursor:grab}
+.plot .row{padding:0 10px;color:#cfdee9;font-size:14px}
+.toggle,.pair,.form{margin:9px 0}
+.toggle button,.pair>*,.form input{flex:1}
+.toggle button,#match,#cancel,#guide{padding:6px 2px;font-size:14px}
+#match,#cancel,#guide{min-width:max-content;white-space:nowrap}
+button[aria-pressed=true],.prime,a.prime{color:#042523;background:var(--mint);border-color:transparent}
+#sound{color:var(--sun);border-color:#90744d}
+#mic.on{background:#ffc987;color:#30200e}
+.band{border-radius:14px;padding:10px 12px;background:#102536;margin:10px 0}
+#hint{display:block;color:var(--sun);margin:3px 0;font-size:15px}
+.control{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;color:#bbd4de;font-size:14px}
+input[type=number],select,input[type=url]{width:100%;margin:4px 0;font-variant-numeric:tabular-nums;font-size:16px}
+input[type=range]{width:100%;accent-color:var(--mint);margin:0;padding:0;height:30px;min-height:32px}
+input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:var(--mint);vertical-align:middle}
+summary{padding:12px 1px;cursor:pointer;font-size:16px;color:#d6e8f0}
+details{border-top:1px solid #244055;margin-top:8px}
+p{margin:6px 0}audio{width:100%;display:block}
+#gen,#privateLink{display:block;width:100%;margin-top:10px}
+#public small{display:block;margin:8px 0}
+#saveMsg{display:block;color:var(--mint);margin-top:6px}
+</style><main>
+<header><small>Frequency Healer · Simulación</small><button id="close" aria-label="Cerrar laboratorio">×</button></header>
+<h2>Laboratorio de ondas</h2>
+<div class="plot">
+<div class="labels"><span id="labelA"></span><span id="labelB"></span></div>
+<canvas id="sky" role="img" aria-label="Dos figuras y su superposición en blanco"></canvas>
+<div class="row"><span id="metric"></span><button id="pause"></button></div>
+</div>
+<div class="toggle"><button data-shape="esferas">Esferas</button><button data-shape="toroides">Toroides</button><button data-shape="cimatica">Cimática</button></div>
+<label id="modes" hidden>Modo de la placa <select id="mode"></select></label>
+<div class="pair"><button id="sound">▶ Oír 6 s</button><button id="mic" class="prime">Hablar con Isabella</button></div>
+<small id="hint"></small><div role="status" id="out"></div><div id="player"></div>
+<div class="form"><input id="sentence" placeholder="Ej. Fase 180" aria-label="Escribe una orden" maxlength="180"><button id="apply">Aplicar</button></div>
+<div class="pair" style="flex-wrap:wrap"><button id="match" style="flex:1.32">Sincronizar</button><button id="cancel">Oposición</button><button id="guide">Guíame</button></div>
+<div class="band"><div class="control">
+<label>A · Hz<input type="number" id="a" inputmode="decimal" min="20" max="3000" step=".01"></label>
+<label>B · Hz<input type="number" id="b" inputmode="decimal" min="20" max="3000" step=".01"></label>
+<label>Amplitud A · <span id="ax"></span><input type="range" id="x" min="0" max="100"></label>
+<label>Amplitud B · <span id="ay"></span><input type="range" id="y" min="0" max="100"></label>
+</div>
+<label>Fase inicial de B · <span id="ap"></span><input type="range" id="phase" min="0" max="359"></label>
+<label><input type="checkbox" id="filter"> Resonador común · Q = 30</label>
+<div id="resBox" hidden><label>Centro de resonancia · Hz<input type="number" id="center" step=".01" min="20" max="3000" inputmode="decimal"></label><small id="response"></small></div>
+</div>
+<details id="goal" open><summary>Diseño inverso</summary>
+<label>Resultado deseado<select id="kind"><option value="densidad">Densidad B respecto a A</option><option value="pulsos">Diferencia de frecuencias</option><option value="cancelar">Cancelación ideal</option><option value="sumar">Suma en fase</option></select></label>
+<label id="targetLabel"><span id="units">Factor de densidad</span><input type="number" id="target" inputmode="decimal" step="any" value="2"></label>
+<button class="prime" id="solve">Calcular y aplicar</button><p id="density"></p></details>
+<div id="private"><button class="prime" id="gen">Guardar en Génesis</button><small id="saveMsg" role="status"></small><button id="resume" hidden>Retomar último ajuste</button><div id="history"></div></div>
+<div id="public" hidden><label>Dirección de tu ATENEA privada<input id="site" type="url" placeholder="https://…chatgpt.site" autocapitalize="none" autocomplete="off"></label><small id="dest"></small><a class="prime" id="privateLink" hidden rel="noreferrer" referrerpolicy="no-referrer">Abrir con Isabella C y Génesis</a></div>
+<details><summary>Órdenes y alcance del modelo</summary><p>Prueba «528 y 525», «sincroniza», «fase 180», «toroides», «cimática modo 4», «resonancia en 528», «duplica la densidad», «3 pulsos», «explica» y «detén».</p>
+<small>Arrastra las figuras para girarlas. El giro es ilustrativo. La suma blanca muestra una ventana de cuatro ciclos con tiempo relativo ralentizado ocho veces. Los puntos representan la forma, no la densidad. Los nodos de cimática se calculan en una placa cuadrada ideal con dos modos intercambiados. El resonador pondera amplitudes mediante la respuesta de velocidad normalizada, sin modelar su desfase. La fase elegida se aplica a la salida. La densidad es una equivalencia de plasma ideal. El sonido no genera plasma ni mide partículas.</small></details>
+<small id="privacy"></small>
+</main>`
+
+
+const instructions=[
+ 'Primero escucha la mezcla a volumen bajo. Con quinientos veintiocho y quinientos veinticinco, busca tres pulsos por segundo. Luego di sincroniza.',
+ 'Con las frecuencias iguales, di fase ciento ochenta. Si las amplitudes coinciden, la suma se anula. Después prueba fase cero.',
+ 'Di toroides y luego cimática modo cuatro. Observa cómo cambia la forma aunque conserves los mismos tonos.',
+ 'Di duplica la densidad. Observa el nuevo valor del canal B. Para conservar este ajuste, di guardar en Génesis y confirma.'
+]
+function mountWaves(host,opt){
+ const root=host.attachShadow({mode:'open'})
+ root.innerHTML=template
+ const el=id=>root.getElementById(id)
+ const priv=!!opt.save,box=el('out'),mic=el('mic'),hint=el('hint'),saveMsg=el('saveMsg')
+ let s={...initial},modified=false,gone=false,busy=false,listen=false,confirm='',clip,url,turn=0,step=0,saved='',lastRecord=null
+ if(opt.setup)try{s=unpack(opt.setup)}catch{hint.textContent='Ajuste inválido. Se abrió el ejemplo inicial.'}
+ const plot=scene(el('sky'),()=>s)
+ function copyState(){
+  for(const k of ['a','b','x','y','phase','mode','center'])el(k).value=s[k]
+  el('filter').checked=!!s.filter
+ }
+ function link(){
+  if(priv)return
+  const path=destination(el('site').value,s)
+  el('privateLink').hidden=!path;mic.textContent=path?'Isabella C ↗':'Conectar voz'
+  if(path)el('privateLink').href=path
+  else el('privateLink').removeAttribute('href')
+  el('dest').textContent=path?'Se enviarán solo los parámetros visibles a '+new URL(path).origin:'Ingresa la dirección de tu sitio privado de ChatGPT para usar voz y diario.'
+ }
+ function paint(){
+  const r=response(s)
+  el('labelA').textContent='A  ·  '+s.a+' Hz';el('labelB').textContent='B  ·  '+s.b+' Hz'
+  el('metric').textContent='Δ '+r.d+' Hz   ·   '+s.phase+'°   ·   Suma blanca'
+  el('pause').textContent=plot.paused()?'▶ Animar':'Ⅱ Pausa'
+  el('ax').textContent=s.x+' %';el('ay').textContent=s.y+' %';el('ap').textContent=s.phase+'°'
+  el('resBox').hidden=!s.filter
+  el('response').textContent='Salida A '+round(r.a*100)+' % · B '+round(r.b*100)+' %'
+  el('modes').hidden=s.shape!=='cimatica'
+  root.querySelectorAll('[data-shape]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.shape===s.shape))
+  const den=f=>(f/8.9786628)**2
+  const val=f=>den(f).toLocaleString('es-MX',{maximumFractionDigits:1})
+  el('density').textContent='Plasma ideal · A '+val(s.a)+' y B '+val(s.b)+' electrones/m³. Relación B/A ≈ '+Number((s.b/s.a)**2).toPrecision(4)+'.'
+  el('sky').setAttribute('aria-label',describe(s))
+  plot.change();link()
+ }
+ function free(){
+  turn++
+  opt.stop?.()
+  listen=false;mic.classList.remove('on')
+  if(priv)mic.textContent='Hablar con Isabella'
+  if(clip){clip.onended=clip.onerror=null;clip.pause();clip.remove();clip=null}
+  if(url){URL.revokeObjectURL(url);url=null}
+  el('sound').textContent='▶ Oír 6 s'
+ }
+ function speak(text){
+  box.textContent=text
+  if(!priv||gone||document.hidden)return
+  const generation=turn
+  opt.speak(text,el('player')).catch(e=>{if(!gone&&generation===turn)hint.textContent=e.message})
+ }
+ function play(){
+  const active=!!clip;free()
+  if(active){hint.textContent='Sonido detenido.';return}
+  const r=response(s)
+  if((!r.d&&r.amp(0)<1e-7)||!r.a&&!r.b){
+   hint.textContent='Suma nula · silencio previsto. Prueba sincronizar.';return
+  }
+  const a=clip=document.createElement('audio')
+  a.src=url=URL.createObjectURL(opt.wav([mix(s)],44100));a.hidden=true
+  el('player').append(a)
+  el('sound').textContent='■ Detener'
+  hint.textContent='Mezcla mono · 6 segundos. Empieza a volumen bajo.'
+  a.onended=()=>{free();hint.textContent='Escucha terminada.'}
+  a.onerror=()=>{free();hint.textContent='No se pudo reproducir. Prueba en Safari.'}
+  a.play().catch(()=>{if(clip===a){a.hidden=false;a.controls=true;hint.textContent='Toca ▶ en el reproductor.'}})
+ }
+ function change(v,voice=false,extra=''){
+  const safe=checked(v);free();modified=true;s=safe;confirm=''
+  el('gen').textContent='Guardar en Génesis'
+  if(priv)saveMsg.textContent=pack(s)===saved?'Ajuste verificado en Génesis.':'Cambios sin guardar.'
+  copyState();paint()
+  hint.textContent=extra||'Toca Oír para probar el ajuste.'
+  box.textContent=describe(s)
+  if(voice)speak(extra?extra+' '+describe(s):describe(s))
+ }
+ function safe(f){return ()=>{if(busy||gone){copyState();return}try{f()}catch(e){hint.textContent=e.message;copyState()}}}
+ function guide(){
+  free();hint.textContent='Guía · '+(step%4+1)+' de 4'
+  speak(instructions[step++%4])
+ }
+ async function save(){
+  if(busy||gone||!priv)return
+  free()
+  const data={...s},code=pack(data)
+  busy=true;confirm=''
+  el('gen').disabled=true;el('gen').textContent='Comprobando…'
+  saveMsg.textContent='Leyendo la ficha diaria antes de guardar…'
+  try{
+   const r=await opt.save(data)
+   if(gone)return
+   saved=code;lastRecord=data;el('resume').hidden=false
+   hint.textContent=saveMsg.textContent=r.exists?'Este ajuste ya estaba en Génesis. No se duplicó.':'Ajuste verificado en Génesis · '+r.date+'.'
+  }catch(e){hint.textContent=saveMsg.textContent=e.message}
+  finally{busy=false;el('gen').disabled=false;el('gen').textContent='Guardar en Génesis';copyState();paint()}
+ }
+ function execute(raw,voice){
+  if(gone||busy)return
+  free()
+  const previous=confirm;confirm='';el('gen').textContent='Guardar en Génesis'
+  try{
+   const q=command(s,raw)
+   hint.textContent='Orden · '+String(raw).slice(0,120)
+   if(q.state){
+    const density=norm(raw).includes('densidad')
+    change(q.state,voice,density?'B = '+q.state.b+' Hz según el modelo de plasma.':'')
+    return
+   }
+   if(q.action==='play'){play();return}
+   if(q.action==='stop'){hint.textContent='Audio detenido.';return}
+   if(q.action==='guide'){guide();return}
+   if(q.action==='explain'){speak(describe(s));return}
+   if(q.action==='cancel'){hint.textContent='Sin cambios.';return}
+   if(!priv){el('site').scrollIntoView({block:'center'});return}
+   if(q.action==='confirm'&&previous===pack(s)){save();return}
+   if(q.action==='save'){
+    confirm=pack(s);el('gen').textContent='Confirmar en Génesis'
+    speak('Para guardar estos ajustes en la ficha de hoy, di confirmar guardado o toca Confirmar en Génesis.')
+   }else hint.textContent='Primero di guarda en Génesis.'
+  }catch(e){hint.textContent=e.message}
+ }
+ function startVoice(){
+  if(!priv){if(!el('privateLink').hidden){free();el('privateLink').click()}else el('public').scrollIntoView({block:'center'});return}
+  if(listen){opt.finish();return}
+  free();listen=true;mic.textContent='Terminar frase';mic.classList.add('on')
+  const generation=turn
+  const ok=()=>!gone&&generation===turn&&!document.hidden
+  opt.hear(t=>{if(ok())hint.textContent=t},phrase=>{if(ok())execute(phrase,true)},reason=>{if(ok()){free();hint.textContent=reason}})
+ }
+ for(let i=2;i<=7;i++)el('mode').add(new Option(i+' / '+(i-1),String(i)))
+ for(const k of ['a','b','x','y','phase','mode','filter','center']){
+  el(k)[['x','y','phase'].includes(k)?'oninput':'onchange']=safe(()=>change({...s,[k]:k==='filter'?+el(k).checked:+el(k).value}))
+ }
+ root.querySelectorAll('[data-shape]').forEach(b=>b.onclick=safe(()=>change({...s,shape:b.dataset.shape})))
+ el('match').onclick=safe(()=>change({...s,b:s.a,phase:0}))
+ el('cancel').onclick=safe(()=>change(inverse(s,'cancelar',0)))
+ el('kind').onchange=()=>{
+  el('targetLabel').hidden=['cancelar','sumar'].includes(el('kind').value)
+  const beats=el('kind').value==='pulsos'
+  el('units').textContent=beats?'Diferencia · 0 a 30 Hz':'Factor de densidad'
+  el('target').value=beats?'3':'2'
+ }
+ el('solve').onclick=safe(()=>{
+  const k=el('kind').value,n=el('targetLabel').hidden?0:el('target').valueAsNumber,next=inverse(s,k,n)
+  change(next,false,k==='densidad'?'B = A × √'+n+' ≈ '+next.b+' Hz.':'Objetivo aplicado · B = '+next.b+' Hz.')
+  el('sky').scrollIntoView({block:'start'})
+ })
+ el('pause').onclick=()=>{plot.toggle(!plot.paused());paint()}
+ el('apply').onclick=safe(()=>{execute(el('sentence').value,false);el('sentence').value=''})
+ el('sentence').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('apply').click()}}
+ el('sound').onclick=safe(play);el('guide').onclick=safe(guide);mic.onclick=safe(startVoice)
+ el('gen').onclick=save
+ el('resume').onclick=safe(()=>{if(lastRecord)change(lastRecord,false,'Configuración recuperada de Génesis.')})
+ el('close').onclick=()=>{if(!busy)opt.close()}
+ el('private').hidden=!priv;el('public').hidden=priv
+ el('privacy').textContent=priv?'Por turnos. Al tocar Hablar, OpenAI transcribe la orden. ElevenLabs recibe el guion de respuesta. Génesis solo guarda los ajustes que confirmes.':'La simulación es local. Voz y registro funcionan al continuar en tu ATENEA privada.'
+ if(!priv){
+  mic.textContent='Isabella C ↗';el('site').value=opt.site||'';el('site').oninput=link
+ }else{
+  opt.recall().then(v=>{
+   if(gone||!v||saved)return
+   lastRecord=v;el('resume').hidden=false
+   if(!modified&&!opt.setup&&!busy&&!clip&&!listen&&!turn){s=v;copyState();paint();box.textContent=describe(s);saved=pack(v);saveMsg.textContent='Último ajuste de hoy recuperado de Génesis.'}
+  }).catch(()=>{if(!gone&&!saved)saveMsg.textContent='No pude comprobar la ficha todavía. Se verificará antes de guardar.'})
+ }
+ if(!hint.textContent)hint.textContent='Comienza con volumen bajo. Prueba «sincroniza».'
+ copyState();paint();box.textContent=describe(s)
+ const suspend=()=>{if(document.hidden){free();hint.textContent='Audio y micrófono detenidos.'}}
+ document.addEventListener('visibilitychange',suspend)
+ return {busy:()=>busy,dispose(){gone=true;free();plot.dispose();document.removeEventListener('visibilitychange',suspend)}}
+}
+
+// A single microphone stream per authorized session. No recording during replies.
+function wav(chunks,rate){
+ const size=chunks.reduce((n,c)=>n+c.length,0)*2
+ const data=new DataView(new ArrayBuffer(size+44))
+ const tag=(offset,s)=>{for(let i=0;i<s.length;i++)data.setUint8(offset+i,s.charCodeAt(i))}
+ tag(0,'RIFF');data.setUint32(4,36+size,true);tag(8,'WAVEfmt ')
+ data.setUint32(16,16,true);data.setUint16(20,1,true);data.setUint16(22,1,true)
+ data.setUint32(24,rate,true);data.setUint32(28,rate*2,true)
+ data.setUint16(32,2,true);data.setUint16(34,16,true);tag(36,'data');data.setUint32(40,size,true)
+ let i=44
+ for(const chunk of chunks)for(const x of chunk){data.setInt16(i,Math.round(Math.max(-1,Math.min(x,1))*32767),true);i+=2}
+ return new Blob([data.buffer],{type:'audio/wav'})
+}
+
+let site=''
+try{site=(sessionStorage.getItem('fh.genesis.v1')||'').split('|')[0]}catch{}
+const hash=new URLSearchParams(location.hash.slice(1))
+if(hash.has('site')&&destination(hash.get('site'),initial))site=new URL(hash.get('site')).origin
+if(location.hash)history.replaceState(null,'',location.pathname)
+const lab=mountWaves(document.getElementById('waves'),{site,wav,close(){location.href='/plasma.html'}})
+window.addEventListener('pagehide',event=>{if(!event.persisted)lab.dispose()})
+</script></body></html>
