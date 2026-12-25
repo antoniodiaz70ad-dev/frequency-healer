@@ -53,6 +53,13 @@ const productModes = [
     HARMONIC_ENABLED ? "Abrir laboratorio" : "Entrar a la app",
   ],
   [
+    "Laboratorio de ondas",
+    "Dos señales en 3D",
+    "Explora la fase, la resonancia y la cimática. Calcula frecuencias a partir de un objetivo y continúa con Isabella C en tu ATENEA.",
+    "/ondas.html",
+    "Explorar las ondas",
+  ],
+  [
     "Plasma y fotones oscuros",
     "Simulación interactiva",
     "Calcula densidades y distingue una señal del ruido. Puedes continuar en tu ATENEA privada con Isabella C.",
@@ -302,7 +309,7 @@ export default function LandingPage() {
               <p className={styles.modeEyebrow}>{eyebrow}</p>
               <h3>{title}</h3>
               <p>{text}</p>
-              {href === "/plasma.html" ? <a href={href}>{cta}</a> : (
+              {(href === "/plasma.html" || href === "/ondas.html") ? <a href={href}>{cta}</a> : (
                 <Link href={href} prefetch={false}>
                   {cta} <Arrow />
                 </Link>
