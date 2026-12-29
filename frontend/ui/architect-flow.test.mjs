@@ -65,9 +65,11 @@ test("Architect: one gesture prepares seven clips and starts without a popup",{t
     </script>`
   }));
   await page.goto(harness.origin+"/emocion?ritmo=arquitecto#atenea="+encodeURIComponent(privateOrigin));
+  await page.getByRole('radio',{name:'Resonancia geométrica · 432 + 648 Hz'}).check();
   await page.getByRole("button",{name:"Iniciar con Isabella C"}).click();
   const audio=page.locator("article audio");
   await eventually(async()=>assert.ok(await audio.evaluate(el=>!el.loop&&!el.paused&&el.duration===720&&el.currentTime>0)));
+  assert.ok(await page.getByRole('radio',{name:'Resonancia geométrica · 432 + 648 Hz'}).isDisabled());
   assert.equal(context.pages().length,1);
   assert.equal(await page.locator("iframe[title*='Isabella']").count(),0);
 });

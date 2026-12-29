@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { FHPageHeader, FHPageShell, FHSurface } from '@/components/ui/FHLayout';
 import {createInverseModel,INVERSE_HZ,INVERSE_PLATE,INVERSE_SOURCES,INVERSE_VERSION,octaveColor,type Diagonal} from '@/lib/cymatics/inverse';
 import styles from './geometry.module.css';
+import { defaultGeometry, geometryTones, INTERVALS, intervalNotation, type GeometryConfig } from '@/lib/cymatics/geometry';
 
 const PALETTES={azul:'#345b92',turquesa:'#249b95',verde:'#58925e',dorado:'#c39951',violeta:'#815ba8',rojo:'#b65753'} as const;
 const FREQUENCIES=[33,66,99,333,432,528,639,666,852,963,999,1998];
@@ -62,6 +63,10 @@ function Field({field,size,target,label,color,view='map',playing=false,restart=0
 }
 export default function InverseCymaticsLab({navigation}:{navigation:ReactNode}){
   const [hz,setHz]=useState(INVERSE_HZ),[amplitude,setAmplitude]=useState(1);
+  const [proposalBase,setProposalBase]=useState(256),[proposalInterval,setProposalInterval]=useState<GeometryConfig['interval']>('fifth');
+  const proposalValid=Number.isFinite(proposalBase)&&proposalBase>=40&&proposalBase<=1000;
+  const proposed=proposalValid?geometryTones({...defaultGeometry(),baseHz:proposalBase,interval:proposalInterval}):[];
+  const inModel=(value:number)=>value>=40&&value<=500;
   const [view,setView]=useState<View>('sand'),[playing,setPlaying]=useState(true),[restart,setRestart]=useState(0);
   const reducedMotion=useSyncExternalStore(subscribeMotion,getMotion,serverMotion);
   const [motionOverride,setMotionOverride]=useState(false);
@@ -84,6 +89,16 @@ export default function InverseCymaticsLab({navigation}:{navigation:ReactNode}){
       <h2>Patrón en vivo</h2>
       <div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center',justifyContent:'space-between'}}><h3>Candidato · {phase}°</h3><output>{hz.toFixed(2)} Hz</output></div>
       <Field field={field} size={model.size} target={target} label="Patrón cimático interactivo" color={color} view={view} playing={active} restart={restart}/>
+      <details><summary>Explorar proporciones geométricas</summary>
+        <p>Genera candidatos matemáticos y aplica uno a la placa. No implica que la figura de partida sea una resonancia; el modelo recalcula la respuesta.</p>
+        <div className={styles.fields}>
+          <label>Base de la proporción (Hz)<input type="number" min={40} max={1000} step="any" value={proposalBase} onChange={e=>setProposalBase(Number(e.currentTarget.value))}/></label>
+          <label>Relación geométrica<select value={proposalInterval} onChange={e=>setProposalInterval(e.currentTarget.value as GeometryConfig['interval'])}>{INTERVALS.map(i=><option key={i.id} value={i.id}>{i.name} · {intervalNotation(i)}</option>)}</select></label>
+        </div>
+        {!proposalValid&&<p role="status">Elige una base entre 40 y 1000 Hz.</p>}
+        <div className={styles.actions}>{proposed.map((value,i)=><button key={i} type="button" disabled={!inModel(value)} onClick={()=>{setHz(value);setMessage('Candidato aplicado; compara su respuesta modelada.');}}>{i===0?'Aplicar base':'Aplicar derivada'} · {value.toFixed(2)} Hz{!inModel(value)?' (fuera del modelo)':''}</button>)}</div>
+        <p className={styles.note}>Rango de esta placa ideal: 40–500 Hz. Las frecuencias que exceden ese rango quedan visibles, pero no se aplican ni se redondean al límite.</p>
+      </details>
       <label>Frecuencia de excitación: {hz.toFixed(2)} Hz<input aria-label="Frecuencia de excitación" type="range" min={40} max={500} step={.01} value={hz} onChange={e=>{setHz(Number(e.currentTarget.value));setMessage('Frecuencia actualizada.');}}/></label>
       <label>Fase relativa: {phase}°<input aria-label="Fase relativa" type="range" min={0} max={360} step={1} value={phase} onChange={e=>{setPhase(Number(e.currentTarget.value));setMessage('Ajuste manual.');}}/></label>
       <label>Amplitud de la segunda fuente: {amplitude.toFixed(2)}×<input aria-label="Amplitud de la segunda fuente" type="range" min={0} max={2} step={.05} value={amplitude} onChange={e=>setAmplitude(Number(e.currentTarget.value))}/></label>

@@ -7,10 +7,23 @@ export const INTERVALS = [
   { id: 'fifth', name: 'Quinta justa', numerator: 3, denominator: 2 },
   { id: 'sixth', name: 'Sexta mayor justa', numerator: 5, denominator: 3 },
   { id: 'octave', name: 'Octava', numerator: 2, denominator: 1 },
+  { id: 'sqrt2', name: 'Diagonal del cuadrado', numerator: Math.SQRT2, denominator: 1 },
+  { id: 'sqrt3', name: 'Diagonal del cubo / Vesica piscis', numerator: Math.sqrt(3), denominator: 1 },
+  { id: 'phi', name: 'Proporción áurea', numerator: (1 + Math.sqrt(5)) / 2, denominator: 1 },
 ] as const;
+export type GeometryInterval = typeof INTERVALS[number];
+export function isIrrationalInterval(id: GeometryInterval['id']) {
+  return id === 'sqrt2' || id === 'sqrt3' || id === 'phi';
+}
+export function intervalNotation(i: GeometryInterval) {
+  if (i.id === 'sqrt2') return '√2';
+  if (i.id === 'sqrt3') return '√3';
+  if (i.id === 'phi') return 'φ';
+  return `${i.numerator}:${i.denominator}`;
+}
 export const FIGURES = [
   { id: 'flower', name: 'Flor de la Vida', kind: 'Construcción geométrica', description: 'Círculos de igual radio sobre una retícula hexagonal. Ajusta las capas y observa sus intersecciones.', sourceIds: ['construction'] },
-  { id: 'lissajous', name: 'Lissajous', kind: 'Relación matemática', description: 'La razón musical controla las oscilaciones de los dos ejes. La fase cambia el trazado; el marcador puede recorrerlo a velocidad visual reducida.', sourceIds: ['construction'] },
+  { id: 'lissajous', name: 'Lissajous', kind: 'Relación matemática', description: 'La proporción seleccionada controla las oscilaciones de los dos ejes. Las razones irracionales se muestran en una ventana finita, sin cerrar artificialmente la curva. La fase cambia el trazado; el marcador puede recorrerlo a velocidad visual reducida.', sourceIds: ['construction'] },
   { id: 'russell', name: 'Ciclo inspirado en Russell', kind: 'Interpretación visual', description: 'Dos espirales y un contorno ilustran compresión, expansión y retorno. Es una interpretación propia de su ciclo; el dibujo no calcula fuerzas ni campos.', sourceIds: ['russell'] },
   { id: 'pentagons', name: 'Ensamblaje pentangular', kind: 'Modelo geométrico exploratorio', description: 'Seis paneles pentagonales regulares con apertura y copias ajustables. Construcción propia inspirada en el estudio de Howard; no reproduce su CAD ni calcula resonancias de un objeto.', sourceIds: ['howard-flight', 'howard-patent'] },
 ] as const;
@@ -22,7 +35,7 @@ export type GeometryConfig = {
 };
 export const defaultGeometry = (): GeometryConfig => ({ baseHz: 256, interval: 'fifth', figure: 'lissajous', phaseDegrees: 90, rotationDegrees: 20, openingDegrees: 30, copies: 1, flowerRings: 2, animate: false });
 export const GEOMETRY_SOURCES = [
-  { id: 'construction', title: 'Construcciones de Resonance Lab', kind: 'Cálculo propio', locator: 'Razones exactas y ecuaciones de esta vista', claim: 'La frecuencia del segundo tono es f₀ × numerador / denominador. Lissajous: x = sin(d·t), y = sin(n·t + φ). La retícula de círculos usa coordenadas hexagonales.', limit: 'La asociación entre una figura y una práctica personal es una elección del usuario.', url: null },
+  { id: 'construction', title: 'Construcciones de Resonance Lab', kind: 'Cálculo propio', locator: 'Razones matemáticas y ecuaciones de esta vista', claim: 'La frecuencia del segundo tono es f₀ × numerador / denominador. Lissajous: x = sin(d·t), y = sin(n·t + fase). La retícula de círculos usa coordenadas hexagonales.', limit: 'Las raíces y φ se representan numéricamente; no son resonancias físicas ni propiedades universales de una frecuencia. La asociación con una práctica es una elección personal.', url: null },
   { id: 'russell', title: 'Walter Russell · The Secret of Light', kind: 'Fuente filosófica', locator: 'The Universal Octave · figuras 67–68', claim: 'Russell describe ciclos de compresión, expansión y retorno a la quietud.', limit: 'La visualización es una interpretación propia, no una validación física de su cosmología.', url: 'https://avalonlibrary.net/ebooks/Walter%20Russell%20-%20The%20Secret%20of%20Light.pdf' },
   { id: 'howard-flight', title: 'Howard, Molter, Seely y Yee · vuelo Lynchpin', kind: 'Publicación de ingeniería', locator: 'SAE Int. J. Aerospace 16(3), 291–303 (2023) · DOI 10.4271/01-16-03-0018', claim: 'El artículo presenta una geometría aeronáutica, control y pruebas de un prototipo con motores y hélices bidireccionales.', limit: 'Su resultado se refiere al diseño de vuelo. No proporciona frecuencias de manifestación ni una prueba de éter.', url: 'https://saemobilus.sae.org/articles/lynchpin-a-novel-geometry-modular-tangential-omnidirectional-flight-01-16-03-0018' },
   { id: 'howard-patent', title: 'Howard · patente US11117065B2', kind: 'Documento de diseño', locator: 'Reivindicaciones 1–8', claim: 'Describe un vehículo formado por estructuras pentangulares y dispositivos de propulsión.', limit: 'El ensamblaje ajustable de esta pantalla es propio; no se presenta como el sólido exacto de la patente.', url: 'https://patents.google.com/patent/US11117065B2/en' },

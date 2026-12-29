@@ -22,6 +22,13 @@ test('inverse cymatics: mobile navigation, two diagonal minima, octave color ind
  assert.equal(await snapshot(),paused);
  await page.getByRole('slider',{name:'Frecuencia de excitación'}).fill('240');
  await page.waitForFunction(before=>document.querySelector('canvas[aria-label="Patrón cimático interactivo"]').toDataURL()!==before,paused);
+ await page.getByText('Explorar proporciones geométricas',{exact:true}).click();
+ await page.getByLabel('Base de la proporción (Hz)').fill('432');
+ await page.getByRole('button',{name:'Aplicar derivada · 648.00 Hz (fuera del modelo)'}).waitFor();
+ assert.ok(await page.getByRole('button',{name:'Aplicar derivada · 648.00 Hz (fuera del modelo)'}).isDisabled());
+ await page.getByLabel('Base de la proporción (Hz)').fill('256');
+ await page.getByRole('button',{name:'Aplicar derivada · 384.00 Hz'}).click();
+ assert.equal(Number(await page.getByRole('slider',{name:'Frecuencia de excitación'}).inputValue()),384);
  await page.getByRole('button',{name:'Restaurar excitación original'}).click();
  await page.getByRole('button',{name:'Calcular fase óptima'}).click();
  await page.getByRole('heading',{name:'Candidato · 0°'}).waitFor();

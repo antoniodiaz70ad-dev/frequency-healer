@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compositionMix, validateComposition } from '../src/lib/marina/composer';
-import { FIGURES, GEOMETRY_SOURCES, GEOMETRY_VERSION, defaultGeometry, flowerCenters, geometryRecipe, geometryTones, pentagonalPanels, practicePhaseAt, validateGeometry, validatePhaseMinutes } from '../src/lib/cymatics/geometry';
+import { FIGURES, INTERVALS, intervalNotation, isIrrationalInterval, GEOMETRY_SOURCES, GEOMETRY_VERSION, defaultGeometry, flowerCenters, geometryRecipe, geometryTones, pentagonalPanels, practicePhaseAt, validateGeometry, validatePhaseMinutes } from '../src/lib/cymatics/geometry';
 import { GEOMETRY_JOURNAL_KEY, addGeometryFollowUp, importGeometryJournal, parseGeometryJournal, readGeometryJournal, saveGeometryRecord, validateGeometryRecord, type GeometryRecord } from '../src/lib/cymatics/geometryJournal';
 const immediate = async <T>(f:()=>T|Promise<T>)=>f();
 const row=():GeometryRecord=>({version:GEOMETRY_VERSION,id:'practice-1',startedAt:'2026-11-23T12:00:00Z',endedAt:'2026-11-23T12:00:05Z',status:'stopped',elapsedMs:5000,config:defaultGeometry(),phaseMinutes:[2,2,4,2],soundEnabled:true,volume:.12,volumeChanges:[{elapsedMs:2000,volume:.1}],before:{valence:-2,activation:8,clarity:4},after:{valence:0,activation:4,clarity:7},intention:'Revisar con calma',thought:'Duda concreta',decision:'Comprobar datos',action:'Preparar un cálculo',observation:'Menor distracción',followUps:[]});
@@ -60,4 +60,21 @@ test('serialized concurrent saves read the latest diary and retain both records'
   const lock=<T>(f:()=>T|Promise<T>)=>{const result=tail.then(f);tail=result.then(()=>undefined,()=>undefined);return result;};
   await Promise.all([saveGeometryRecord(row(),store,lock),saveGeometryRecord({...row(),id:'practice-2'},store,lock)]);
   assert.equal(readGeometryJournal(store).length,2);
+});
+
+test('geometric ratios stay exact numerically, use existing recipes and preserve journal compatibility',async()=>{
+  const cases=[['sqrt2',Math.SQRT2,'√2'],['sqrt3',Math.sqrt(3),'√3'],['phi',(1+Math.sqrt(5))/2,'φ']] as const;
+  const store=new Store();
+  await saveGeometryRecord(row(),store,immediate);
+  for(const [id,ratio,notation] of cases){
+    const config={...defaultGeometry(),baseHz:432,interval:id};
+    assert.equal(geometryTones(config)[1],432*ratio);
+    assert.equal(intervalNotation(INTERVALS.find(i=>i.id===id)!),notation);
+    assert.equal(isIrrationalInterval(id),true);
+    validateComposition(geometryRecipe(config));
+    await saveGeometryRecord({...row(),id,config},store,immediate);
+  }
+  assert.equal(readGeometryJournal(store).length,4);
+  assert.deepEqual(readGeometryJournal(store)[0].config,defaultGeometry());
+  assert.deepEqual(geometryTones({...defaultGeometry(),baseHz:432,interval:'fifth'}),[432,648]);
 });
