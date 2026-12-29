@@ -14,6 +14,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   const [busy,wait]=useState(true);
   const [playing,playState]=useState(false);
   const [position,move]=useState(0);
+  const [started,markStarted]=useState(false);
   const [ended,finish]=useState(false);
   const remember=useRef(true);
   const pending=useRef<{win:Window;origin:string;nonce:string}|null>(null);
@@ -126,7 +127,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   function remove(){
     ++sequence.current;
     audio.current?.pause();release.current?.();release.current=null;
-    URL.revokeObjectURL(source.current);source.current="";show("");playState(false);move(0);finish(false);
+    URL.revokeObjectURL(source.current);source.current="";show("");playState(false);markStarted(false);move(0);finish(false);
     report("");
     void cachedClips(null).catch(()=>report("No se pudo borrar la copia local. Revisa el almacenamiento de Safari."));
   }
@@ -136,7 +137,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
     {url?<><h3 style={{font:"25px Georgia,serif",margin:"14px 0"}} aria-live="polite">{ended?"Práctica terminada":(step+1)+" de 6 · "+phases[step].name}</h3>
       <p>{ended?"Cuando quieras, anota tu acción en Génesis. Esta escucha no generó registros.":guide[step]}</p>
       <audio ref={audio} src={url} preload="auto" playsInline
-        onPlay={e=>{bindSession(e.currentTarget);playState(true);finish(false);report("");try{navigator.mediaSession.playbackState="playing";}catch{}}}
+        onPlay={e=>{bindSession(e.currentTarget);markStarted(true);playState(true);finish(false);report("");try{navigator.mediaSession.playbackState="playing";}catch{}}}
         onPause={()=>{playState(false);try{navigator.mediaSession.playbackState="paused";}catch{}}}
         onTimeUpdate={e=>move(Math.floor(e.currentTarget.currentTime))}
         onEnded={()=>{finish(true);move(seconds);playState(false);release.current?.();release.current=null;}}
@@ -145,7 +146,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
         onChange={e=>{const el=audio.current;if(el){el.currentTime=+e.target.value;move(el.currentTime);finish(false);}}}
         style={{display:"block",width:"100%",height:36,accentColor:gold}}/>
       <div style={{display:"flex",justifyContent:"space-between",fontVariantNumeric:"tabular-nums",marginBottom:14}}><span>{fmt(position)}</span><span>12:00</span></div>
-      <button type="button" style={button} onClick={toggle}>{playing?"Pausar":ended?"Escuchar de nuevo":position?"Reanudar":"Reproducir con Isabella C"}</button>
+      <button type="button" style={button} onClick={toggle}>{playing?"Pausar":ended?"Escuchar de nuevo":started||position?"Reanudar":"Reproducir con Isabella C"}</button>
       <p>Cuando oigas la voz, puedes bloquear la pantalla. Las seis fases avanzan solas. Responde mentalmente.</p>
       <a href={url} download="Arquitecto-Isabella-C-12min.wav" style={{color:gold}}>Descargar pista completa · WAV</a>
       <p style={{fontSize:14}}>Si Safari interrumpe el audio, abre la descarga en Archivos y pulsa reproducir.</p>
