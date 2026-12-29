@@ -164,7 +164,19 @@ function VoiceGuide({origin,index,stop}:{origin:string;index:number;stop:()=>voi
   </details>;
 }
 
+const suggestions = [
+  {key:"inicio",id:"manana",title:"Define una señal de avance",cue:"Elige una intención, nombra la emoción que la acompaña y decide qué podrás comprobar hoy."},
+  {key:"pausa",id:"dia",title:"Haz una pausa antes de decidir",cue:"Siente los pies. Nombra la emoción presente. Elige una acción pequeña que dependa de ti."},
+  {key:"ensayo",id:"arquitecto",title:"Ensaya una alternativa",cue:"Imagina el obstáculo, cambia un solo paso y define qué dato te hará reconsiderar el plan."},
+  {key:"repetir",id:"kushi",title:"Pon a prueba lo que aprendiste",cue:"Recupera una acción que acompañó un avance. Repítela a pequeña escala y compara el resultado."},
+  {key:"cierre",id:"noche",title:"Contrasta intención y resultado",cue:"Separa lo que planeaste, lo que hiciste y lo que ocurrió. Incluye lo que sigue pendiente."},
+  {key:"paso",id:"manana",title:"Del recuerdo al primer paso",cue:"Elige una interpretación provisional. Define una acción, una hora y la evidencia que buscarás."},
+  {key:"explorar",id:"kushi",title:"Explora tres opciones",cue:"Imagina tres formas de avanzar. Elige la más fácil de comprobar hoy."}
+];
 export default function Emocion() {
+  const initialFragment=useRef<string|null>(null);
+  const [focus,setFocus]=useState("");
+  const suggestion=suggestions.find(item=>item.key===focus);
   const [index,choose]=useState(0);
   const [manual,manualMode]=useState(false);
   const [address,setAddress]=useState("");
@@ -173,11 +185,13 @@ export default function Emocion() {
   const ctx=useRef<AudioContext|null>(null);
   const track=tracks[index], origin=site(address);
   useEffect(()=>{
-    const params=new URLSearchParams(location.hash.slice(1));
+    initialFragment.current??=location.hash.slice(1);
+    const params=new URLSearchParams(initialFragment.current);
+    const plan=suggestions.find(item=>item.key===params.get("enfoque"));
     let home=site(params.get("atenea")||"");
     if(!home)try{home=site((sessionStorage.getItem("fh.genesis.v1")||"").split("|")[0]);}catch{}
-    if(params.has("atenea"))history.replaceState(history.state,"",location.pathname+location.search);
-    const frame=requestAnimationFrame(()=>{setAddress(home);const h=new Date().getHours();const rhythm=params.get("ritmo")||new URLSearchParams(location.search).get("ritmo");choose(rhythm==="arquitecto"?4:rhythm==="kushi"?3:rhythm==="noche"?2:rhythm==="manana"||rhythm==="despertar"?0:rhythm==="dia"?1:h<5||h>=19?2:h<12?0:1);});
+    if(params.has("atenea")||params.has("enfoque"))history.replaceState(history.state,"",location.pathname+location.search);
+    const frame=requestAnimationFrame(()=>{setAddress(home);if(plan&&home){setFocus(plan.key);choose(tracks.findIndex(t=>t.id===plan.id));return;}const h=new Date().getHours();const rhythm=params.get("ritmo")||new URLSearchParams(location.search).get("ritmo");choose(rhythm==="arquitecto"?4:rhythm==="kushi"?3:rhythm==="noche"?2:rhythm==="manana"||rhythm==="despertar"?0:rhythm==="dia"?1:h<5||h>=19?2:h<12?0:1);});
     const stop=()=>{if(document.hidden){void ctx.current?.close();ctx.current=null;setPlaying(false);}};
     document.addEventListener("visibilitychange",stop);
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener("visibilitychange",stop);void ctx.current?.close();ctx.current=null;};
@@ -202,6 +216,20 @@ export default function Emocion() {
   return <section style={{maxWidth:580,margin:"20px auto",padding:"22px 16px",borderRadius:26,background:"#0c1426",color:"#e5eefc",lineHeight:1.5}}>
     <small style={{color:track.color,letterSpacing:2}}>FREQUENCY HEALER · ISABELLA C</small>
     <h1 style={{font:"32px Georgia,serif",margin:"14px 0 20px"}}>Emoción y visualización</h1>
+    <aside aria-label="Sugerencia de Isabella" style={{padding:"14px 16px",borderRadius:16,marginBottom:16,background:"#11293a",border:"1px solid #305465"}}>
+      {suggestion&&track.id===suggestion.id&&<>
+        <small style={{color:"#abe6d9"}}>TU SIGUIENTE PRÁCTICA · {track.label}</small>
+        <h2 style={{font:"23px Georgia,serif",margin:"6px 0"}}>{suggestion.title}</h2>
+        <p>{suggestion.cue}</p>
+        <p style={{fontSize:14}}>Puedes ensayar aquí. Para completar tu registro, vuelve a la misma ficha en ATENEA.</p>
+        {origin&&<a href={origin+"/?viva=1&inicio=2&incubar="+(suggestion.key==="inicio"?"noche":"despertar")} onClick={silence} referrerPolicy="no-referrer" style={{display:"block",marginBottom:12,color:"#f5d8a7"}}>Retomar mi ficha de Umbral</a>}
+      </>}
+      <a style={{color:"#abe6d9",fontWeight:600}} referrerPolicy="no-referrer" onClick={silence}
+        href={origin?origin+"/?viva=1&inicio=2&incubar=practica":"#conexion-atenea"}>
+        {origin?suggestion?"Revisar sugerencia con Isabella":"Elegir mi práctica con Isabella":"Conectar ATENEA para personalizar"}
+      </a>
+      {!suggestion&&<small style={{display:"block",marginTop:5}}>Tu historial se revisa en privado. Aquí solo se recibe el enfoque elegido.</small>}
+    </aside>
     <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{tracks.map((p,i)=><button type="button" key={p.id} aria-pressed={index===i} style={{...button,gridColumn:p.id==="arquitecto"?"1/-1":"auto",flex:1,padding:"11px 3px",...(index===i?{color:"#142035",background:p.color}:{})}} onClick={()=>{silence();manualMode(false);choose(i);}}>{p.label}<br/><small>{p.time}</small></button>)}</div>
     <div aria-live="polite" style={{padding:"15px 0"}}>
       <h2 style={{color:track.color,font:"25px Georgia,serif"}}>{track.title}</h2>
@@ -232,7 +260,7 @@ export default function Emocion() {
     <h2 style={{fontSize:19}}>{track.id==="arquitecto"?"Práctica privada con registro":"Memoria del Futuro"}</h2>
     <p style={{fontSize:15}}>Isabella te guía por voz en ATENEA. Las prácticas del día se guardan en una única ficha diaria de Génesis al confirmar tus respuestas.</p>
     <details id="conexion-atenea" open={!origin}><summary style={{cursor:"pointer",overflowWrap:"anywhere"}}>{origin||"Conecta tu ATENEA privada"}</summary>
-      <label>Dirección de tu sitio de ATENEA<input type="url" autoComplete="off" placeholder="https://…chatgpt.site" value={address} onChange={e=>setAddress(e.target.value)} style={{...button,width:"100%",boxSizing:"border-box",margin:"10px 0"}}/></label>
+      <label>Dirección de tu sitio de ATENEA<input type="url" autoComplete="off" placeholder="https://…chatgpt.site" value={address} onChange={e=>{setFocus("");setAddress(e.target.value);}} style={{...button,width:"100%",boxSizing:"border-box",margin:"10px 0"}}/></label>
     </details>
     {origin?<a href={origin+"/?viva=1&inicio=2&tres=1&ritmo="+track.id} referrerPolicy="no-referrer" onClick={silence} style={{...button,display:"block",textAlign:"center",background:track.color,color:"#10192c",fontWeight:700,marginTop:14}}>{track.id==="arquitecto"?"Abrir con respuestas paso a paso":"Abrir con Isabella C · "+track.label}</a>:<small>Introduce tu dirección para conectar con ATENEA. Aquí no se guardan respuestas.</small>}
     {origin&&track.id!=="arquitecto"&&<VoiceGuide key={origin+index} origin={origin} index={index} stop={silence}/>}
