@@ -177,7 +177,7 @@ export default function Emocion() {
     let home=site(params.get("atenea")||"");
     if(!home)try{home=site((sessionStorage.getItem("fh.genesis.v1")||"").split("|")[0]);}catch{}
     if(params.has("atenea"))history.replaceState(history.state,"",location.pathname+location.search);
-    const frame=requestAnimationFrame(()=>{setAddress(home);const h=new Date().getHours();const rhythm=params.get("ritmo")||new URLSearchParams(location.search).get("ritmo");choose(rhythm==="arquitecto"?4:rhythm==="kushi"?3:h<5||h>=19?2:h<12?0:1);});
+    const frame=requestAnimationFrame(()=>{setAddress(home);const h=new Date().getHours();const rhythm=params.get("ritmo")||new URLSearchParams(location.search).get("ritmo");choose(rhythm==="arquitecto"?4:rhythm==="kushi"?3:rhythm==="noche"?2:rhythm==="manana"||rhythm==="despertar"?0:rhythm==="dia"?1:h<5||h>=19?2:h<12?0:1);});
     const stop=()=>{if(document.hidden){void ctx.current?.close();ctx.current=null;setPlaying(false);}};
     document.addEventListener("visibilitychange",stop);
     return ()=>{cancelAnimationFrame(frame);document.removeEventListener("visibilitychange",stop);void ctx.current?.close();ctx.current=null;};
@@ -207,6 +207,21 @@ export default function Emocion() {
       <h2 style={{color:track.color,font:"25px Georgia,serif"}}>{track.title}</h2>
       <p>{track.cue}</p>
     </div>
+    {(track.id==="noche"||track.id==="manana")&&<section aria-label="Creación consciente" style={{border:"1px solid #395064",borderRadius:18,padding:16,marginBottom:20}}>
+      <h2 style={{font:"24px Georgia,serif",margin:0,color:"#f5d8a7"}}>Creación consciente</h2>
+      <p style={{fontSize:15}}>{track.id==="noche"
+        ?"Guarda tu intención, la escena y la emoción en Umbral. Al despertar volverás a la misma ficha de Génesis."
+        :"Anota lo que recuerdas antes de releer tu intención. Después elige una acción y vuelve para registrar el resultado."}</p>
+      {origin?<a style={{...button,display:"block",textAlign:"center",background:"#abe6d9",color:"#102239",fontWeight:600}}
+        referrerPolicy="no-referrer" onClick={silence}
+        href={origin+"/?viva=1&inicio=2&incubar="+(track.id==="noche"?"noche":"despertar")}>
+        {track.id==="noche"?"Preparar mi noche":"Retomar al despertar"}
+      </a>:<a href="#conexion-atenea" style={{color:"#abe6d9"}}>Conecta tu ATENEA privada para continuar</a>}
+      <button type="button" onClick={()=>{silence();choose(track.id==="noche"?0:2)}} style={{...button,width:"100%",marginTop:10}}>
+        {track.id==="noche"?"Ya desperté":"Ir a la noche"}
+      </button>
+      <small style={{display:"block",marginTop:10}}>Isabella C · Tus respuestas se confirman solo en ATENEA. La práctica diaria de abajo es independiente.</small>
+    </section>}
     {track.id==="arquitecto"?<>
       {manual?<Architect guide={guides[index]} stop={silence}/>:<ContinuousGuide origin={origin} guide={guides[index]}/>}
       <button type="button" style={{...button,width:"100%"}} onClick={()=>manualMode(!manual)}>
