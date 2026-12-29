@@ -58,3 +58,18 @@ test('geometry: silent custom practice, pause, before/after diary, follow-up, re
   assert.deepEqual(await portable.evaluate(()=>JSON.parse(localStorage.getItem('fh:cymatics-intention-v1'))),stored);
   assert.deepEqual(errors,[]);
 });
+
+test('geometric presets reuse the existing composer and no autoplay',{timeout:45000},async t=>{
+  const page=await fixture(t);
+  await page.getByRole('button',{name:'432 + 648 Hz · Quinta justa',exact:true}).click();
+  assert.match(await page.getByLabel('Frecuencias del intervalo').textContent(),/432 Hz \+ 648 Hz/);
+  await page.getByRole('button',{name:'432 Hz × φ',exact:true}).click();
+  assert.match(await page.getByLabel('Frecuencias del intervalo').textContent(),/φ/);
+  await page.getByLabel('Intervalo musical',{exact:true}).selectOption('sqrt3');
+  assert.match(await page.getByLabel('Frecuencias del intervalo').textContent(),/√3/);
+  assert.equal((await page.evaluate(()=>window.__fhUI.snapshot())).contexts.length,0);
+  await page.getByRole('button',{name:'Escuchar intervalo',exact:true}).click();
+  await page.getByRole('button',{name:'Detener intervalo',exact:true}).waitFor();
+  const probe=await page.evaluate(()=>window.__fhUI.snapshot());
+  assert.deepEqual(probe.contexts[0].oscillators.map(o=>o.frequencies[0]),[432,432*Math.sqrt(3)]);
+});

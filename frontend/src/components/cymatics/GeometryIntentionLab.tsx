@@ -5,7 +5,7 @@ import { getAudioEngine } from '@/lib/audioEngine';
 import { MarinaComposerAudio } from '@/lib/marina/composerAudio';
 import { MarinaClock } from '@/lib/marina/model';
 import { useMarinaMediaSession } from '@/components/marina/useMarinaMediaSession';
-import { FIGURES, INTERVALS, GEOMETRY_SOURCES, GEOMETRY_VERSION, PRACTICE_PHASES, defaultGeometry, geometryNow, geometryRecipe, geometryTones, practicePhaseAt, validateGeometry, validatePhaseMinutes, type GeometryConfig } from '@/lib/cymatics/geometry';
+import { FIGURES, INTERVALS, intervalNotation, GEOMETRY_SOURCES, GEOMETRY_VERSION, PRACTICE_PHASES, defaultGeometry, geometryNow, geometryRecipe, geometryTones, practicePhaseAt, validateGeometry, validatePhaseMinutes, type GeometryConfig } from '@/lib/cymatics/geometry';
 import { GEOMETRY_JOURNAL_KEY, addGeometryFollowUp, importGeometryJournal, readGeometryJournal, saveGeometryRecord, validateEmotion, validateGeometryRecord, type Emotion, type GeometryRecord } from '@/lib/cymatics/geometryJournal';
 import GeometryView from './GeometryView';
 import styles from './geometry.module.css';
@@ -109,7 +109,7 @@ export default function GeometryIntentionLab({navigation}:{navigation:ReactNode}
   });
   const updateDraft=(value:Partial<GeometryRecord>)=>setDraft(current=>current?{...current,...value}:null);
   return <FHPageShell width="wide" className={styles.lab}>
-    <FHPageHeader eyebrow="ESTUDIO · SONIDO · EXPERIENCIA" title="Geometría e intención" description="Explora proporciones musicales, construcciones geométricas y un ciclo de práctica que puedes adaptar."/>{navigation}
+    <FHPageHeader eyebrow="ESTUDIO · SONIDO · EXPERIENCIA" title="Geometría e intención" description="Explora proporciones musicales y geométricas, sonido y un ciclo de práctica que puedes adaptar."/>{navigation}
     <div className={styles.layout}>
       <FHSurface className={styles.visual}>
         <div className={styles.heading}><div><p className={styles.kicker}>{figure.kind}</p><h2>{figure.name}</h2></div><a href="#fuentes-geometria">Ver fundamento y fuentes</a></div>
@@ -122,20 +122,21 @@ export default function GeometryIntentionLab({navigation}:{navigation:ReactNode}
           {config.figure==='pentagons'&&<><label>Apertura · {config.openingDegrees}°<input aria-label="Apertura pentangular" disabled={locked} type="range" min="0" max="80" step="1" value={config.openingDegrees} onChange={e=>patch({openingDegrees:Number(e.target.value)})}/></label><label>Copias<select aria-label="Copias pentangulares" disabled={locked} value={config.copies} onChange={e=>patch({copies:Number(e.target.value)})}>{[1,2,3].map(n=><option key={n}>{n}</option>)}</select></label></>}
         </div>
         {['lissajous','russell'].includes(config.figure)&&<label className={styles.check}><input disabled={locked} type="checkbox" checked={config.animate} onChange={e=>patch({animate:e.target.checked})}/> Animar el recorrido visual</label>}
-        <p className={styles.note}>El intervalo determina la relación de Lissajous. Las otras vistas son construcciones que puedes ajustar; no se convierten en figuras físicas de una placa al cambiar el tono. <a href="#fuente-chladni">Fuente sobre placas</a>.</p>
+        <p className={styles.note}>La proporción determina la relación de Lissajous. Las otras vistas son construcciones que puedes ajustar; no se convierten en figuras físicas de una placa al cambiar el tono. <a href="#fuente-chladni">Fuente sobre placas</a>.</p>
       </FHSurface>
       <FHSurface className={styles.sound}>
         <p className={styles.kicker}>AFINACIÓN JUSTA</p><h2>Escuchar proporciones</h2>
         <p>La base es editable. Las relaciones son musicales; el número de lados de una figura no fija su frecuencia.</p>
         <div className={styles.fields}>
+          <div className={styles.actions}><button type="button" disabled={locked||status==='starting-preview'} onClick={()=>patch({baseHz:432,interval:'fifth',figure:'lissajous'})}>432 + 648 Hz · Quinta justa</button><button type="button" disabled={locked||status==='starting-preview'} onClick={()=>patch({baseHz:432,interval:'phi',figure:'lissajous'})}>432 Hz × φ</button></div>
           <label>Base (Hz)<input aria-label="Base musical (Hz)" disabled={locked||status==='starting-preview'} type="number" min="40" max="1000" step="any" value={config.baseHz} onChange={e=>patch({baseHz:Number(e.target.value)})}/></label>
-          <label>Intervalo<select aria-label="Intervalo musical" disabled={locked||status==='starting-preview'} value={config.interval} onChange={e=>patch({interval:e.target.value as GeometryConfig['interval']})}>{INTERVALS.map(i=><option key={i.id} value={i.id}>{i.name} · {i.numerator}:{i.denominator}</option>)}</select></label>
-          <output aria-label="Frecuencias del intervalo">{tones.map(t=>`${t.toLocaleString('es-MX',{maximumFractionDigits:6})} Hz`).join(' + ')||'Revisa la frecuencia'} · razón {ratio.numerator}:{ratio.denominator}</output>
+          <label>Proporción<select aria-label="Intervalo musical" disabled={locked||status==='starting-preview'} value={config.interval} onChange={e=>patch({interval:e.target.value as GeometryConfig['interval']})}>{INTERVALS.map(i=><option key={i.id} value={i.id}>{i.name} · {intervalNotation(i)}</option>)}</select></label>
+          <output aria-label="Frecuencias del intervalo">{tones.map(t=>`${t.toLocaleString('es-MX',{maximumFractionDigits:6})} Hz`).join(' + ')||'Revisa la frecuencia'} · razón {intervalNotation(ratio)}</output>
           <label>Volumen · {Math.round(volume*100)} %<input aria-label="Volumen de geometría" type="range" min="0" max=".6" step=".01" value={volume} onChange={e=>changeVolume(Number(e.target.value))}/></label>
         </div>
         <div className={styles.actions}>{preview?<button type="button" onClick={stopPreview}>Detener intervalo</button>:<button type="button" disabled={locked||!!error} onClick={()=>void startPreview()}>Escuchar intervalo</button>}</div>
-        <p className={styles.note}>Escucha de hasta 60 segundos. Puedes cambiar base e intervalo mientras suena. Los dos tonos se mezclan en ambos canales; no es un ritmo binaural. <a href="#fuente-construction">Cálculo</a>.</p>
-        <table><caption>Frecuencias con tu base</caption><thead><tr><th>Relación</th><th>Hz</th></tr></thead><tbody>{INTERVALS.map(i=><tr key={i.id}><td>{i.name} · {i.numerator}:{i.denominator}</td><td>{Number.isFinite(config.baseHz)?(config.baseHz*i.numerator/i.denominator).toLocaleString('es-MX',{maximumFractionDigits:6}):'—'}</td></tr>)}</tbody></table>
+        <p className={styles.note}>Escucha de hasta 60 segundos. √2, √3 y φ son proporciones matemáticas, no garantías de efectos personales. Puedes cambiar base e intervalo mientras suena. Los dos tonos se mezclan en ambos canales; no es un ritmo binaural. <a href="#fuente-construction">Cálculo</a>.</p>
+        <table><caption>Frecuencias con tu base</caption><thead><tr><th>Relación</th><th>Hz</th></tr></thead><tbody>{INTERVALS.map(i=><tr key={i.id}><td>{i.name} · {intervalNotation(i)}</td><td>{Number.isFinite(config.baseHz)?(config.baseHz*i.numerator/i.denominator).toLocaleString('es-MX',{maximumFractionDigits:6}):'—'}</td></tr>)}</tbody></table>
       </FHSurface>
     </div>
     <FHSurface className={styles.practice}>

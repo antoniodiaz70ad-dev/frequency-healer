@@ -33,7 +33,8 @@ export async function cachedClips(value?:string[]|null): Promise<string[]|undefi
   if(response) return readPack(await response.json());
 }
 
-export async function renderGuide(encoded:string[]) {
+export type SoundBed = "original" | "geometric";
+export async function renderGuide(encoded:string[],soundBed:SoundBed="original") {
   const decoder = new OfflineAudioContext(1,rate,rate);
   const speech:Float32Array[]=[];
   for(const clip of encoded){
@@ -42,10 +43,10 @@ export async function renderGuide(encoded:string[]) {
     if(audio.sampleRate!==rate || audio.numberOfChannels<1) throw Error("Formato de audio incompatible.");
     speech.push(audio.getChannelData(0));
   }
-  return renderWave(speech);
+  return renderWave(speech,soundBed);
 }
 
-export function renderWave(speech:Float32Array[]) {
+export function renderWave(speech:Float32Array[],soundBed:SoundBed="original") {
   if(speech.length!==6 && speech.length!==7)throw Error("Faltan indicaciones.");
   const bytes=seconds*rate*2;
   const buffer=new ArrayBuffer(44+bytes), header=new DataView(buffer);
@@ -63,6 +64,20 @@ export function renderWave(speech:Float32Array[]) {
     bed[i]=(170-75*Math.cos(tau*t/12))*(Math.sin(tau*220*t)+.35*Math.sin(tau*330*t));
   }
   for(let start=0;start<out.length;start+=bed.length)out.set(bed,start);
+  // Optional 3-minute fifth during Memoria del futuro. Mix inside the same
+  // WAV, not a second player or a separate cue; preserve all narration positions.
+  if(soundBed==="geometric"){
+    const from=phases[2].at*rate,to=phases[3].at*rate,fadeSamples=rate*2;
+    const fifth=new Int16Array(bed.length);
+    for(let i=0;i<fifth.length;i++){
+      const t=i/rate;
+      fifth[i]=(170-75*Math.cos(tau*t/12))*(Math.sin(tau*432*t)+.35*Math.sin(tau*648*t));
+    }
+    for(let i=from;i<to;i++){
+      const mix=Math.min(1,(i-from)/fadeSamples,(to-1-i)/fadeSamples);
+      out[i]=out[i]*(1-mix)+fifth[i%fifth.length]*mix;
+    }
+  }
   function bell(at:number,hz:number){
     const start=at*rate;
     for(let i=0;i<3*rate;i++){

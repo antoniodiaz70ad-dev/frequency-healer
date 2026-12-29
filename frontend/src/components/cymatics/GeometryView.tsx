@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { FIGURES, INTERVALS, flowerCenters, pentagonalPanels, validateGeometry, type GeometryConfig, type Point3 } from '@/lib/cymatics/geometry';
+import { FIGURES, INTERVALS, isIrrationalInterval, flowerCenters, pentagonalPanels, validateGeometry, type GeometryConfig, type Point3 } from '@/lib/cymatics/geometry';
 import styles from './geometry.module.css';
 
 export default function GeometryView({ config }: { config: GeometryConfig }) {
@@ -35,10 +35,10 @@ export default function GeometryView({ config }: { config: GeometryConfig }) {
       } else if (config.figure === 'lissajous') {
         const ratio = INTERVALS.find(i => i.id === config.interval)!;
         line(Array.from({length:1201},(_,i) => {
-          const t = i/1200*Math.PI*2;
+          const t = i/1200*Math.PI*2*(isIrrationalInterval(ratio.id)?8:1);
           return [400 + 235*Math.sin(ratio.denominator*t),300 + 235*Math.sin(ratio.numerator*t+phase)];
         }));
-        const t = shift*Math.PI*2/ratio.denominator;
+        const t = (isIrrationalInterval(ratio.id)?shift%8:shift)*Math.PI*2/ratio.denominator;
         ctx.fillStyle = '#f0d595';ctx.beginPath();ctx.arc(400+235*Math.sin(ratio.denominator*t),300+235*Math.sin(ratio.numerator*t+phase),6,0,Math.PI*2);ctx.fill();
       } else if (config.figure === 'russell') {
         const cycle = .5+.5*Math.cos(phase+shift*Math.PI*2), width = .2+.7*cycle;

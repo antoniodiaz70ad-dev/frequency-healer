@@ -1,6 +1,6 @@
 "use client";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {cachedClips, phases, readPack, renderGuide, seconds} from "./architect-audio";
+import {cachedClips, phases, readPack, renderGuide, seconds, type SoundBed} from "./architect-audio";
 
 const fmt=(n:number)=>Math.floor(n/60).toString().padStart(2,"0")+":"+(n%60).toString().padStart(2,"0");
 const gold = "#ffdb9d";
@@ -28,6 +28,10 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   const [started,markStarted]=useState(false);
   const [ended,finish]=useState(false);
   const remember=useRef(true);
+  const [soundBed,showSoundBed]=useState<SoundBed>("original");
+  const selectedBed=useRef<SoundBed>("original");
+  const renderedBed=useRef<SoundBed>("original");
+  const voiceClips=useRef<string[]|null>(null);
   const bridge=useRef<HTMLIFrameElement>(null);
   const [ready,setReady]=useState("");
   const [blocked,setBlocked]=useState(false);
@@ -44,13 +48,15 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
     const run=++sequence.current;
     wait(true);report("Uniendo la voz, las pausas y el cierre en una pista de 12 minutos…");
     try{
-      const wave=await renderGuide(clips);
+      const variant=selectedBed.current;
+      const wave=await renderGuide(clips,variant);
       if(run!==sequence.current)return;
+      voiceClips.current=clips;renderedBed.current=variant;
       if(source.current)URL.revokeObjectURL(source.current);
       source.current=URL.createObjectURL(wave);
       if(audio.current){audio.current.loop=false;audio.current.src=source.current;}
-      show(source.current);move(0);finish(false);wait(false);
-      report(cached?"Guía recuperada de este dispositivo.":"Isabella C lista para escuchar.");
+      show(source.current);move(0);markStarted(false);finish(false);wait(false);
+      report(cached?"Guía preparada con la voz de este dispositivo.":"Isabella C lista para escuchar.");
       if(auto && audio.current){
         const el=audio.current;
         void el.play().catch(()=>{if(run===sequence.current)report("La pista está lista. Pulsa Reproducir para continuar.");});
@@ -62,7 +68,9 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
       return true;
     }catch{
       if(run===sequence.current){
-        wait(false);report("No se pudo leer la guía completa. Vuelve a cargar el archivo del Arquitecto.");
+        wait(false);
+        if(voiceClips.current&&source.current){selectedBed.current=renderedBed.current;showSoundBed(renderedBed.current);report("No se pudo cambiar el acompañamiento; la pista anterior sigue disponible.");}
+        else report("No se pudo leer la guía completa. Vuelve a cargar el archivo del Arquitecto.");
       }
       return false;
     }
@@ -159,7 +167,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   }
   function toggle(){
     const el=audio.current;
-    if(!el||!url)return;
+    if(!el||!url||busy)return;
     if(!el.paused){el.pause();return;}
     if(el.ended)el.currentTime=0;
     bindSession(el);
@@ -169,15 +177,26 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
     });
   }
   function remove(){
-    ++sequence.current;
+    ++sequence.current;voiceClips.current=null;
     audio.current?.pause();release.current?.();release.current=null;
     URL.revokeObjectURL(source.current);source.current="";audio.current?.removeAttribute("src");show("");playState(false);markStarted(false);move(0);finish(false);
     report("");
     void cachedClips(null).catch(()=>report("No se pudo borrar la copia local. Revisa el almacenamiento de Safari."));
   }
+  function changeBed(value:SoundBed){
+    if(busy||playing||(started&&!ended)||value===selectedBed.current)return;
+    selectedBed.current=value;showSoundBed(value);
+    if(voiceClips.current)void prepare(voiceClips.current,true);
+  }
   const step=phases.filter(p=>p.at<=position).length-1;
   return <article style={{background:"#11243a",borderRadius:20,padding:18,marginBottom:16}}>
     <div style={{color:"#9beddc",fontSize:14,letterSpacing:1}}>ISABELLA C · MANOS LIBRES</div>
+    <fieldset disabled={busy||playing||(started&&!ended)} style={{border:"1px solid #47607b",borderRadius:12,padding:12,marginTop:12}}>
+      <legend>Acompañamiento sonoro</legend>
+      <label><input type="radio" name="architect-bed" checked={soundBed==="original"} onChange={()=>changeBed("original")}/> Original · 220 + 330 Hz</label>
+      <label style={{display:"block",marginTop:8}}><input type="radio" name="architect-bed" checked={soundBed==="geometric"} onChange={()=>changeBed("geometric")}/> Resonancia geométrica · 432 + 648 Hz</label>
+      {soundBed==="geometric"&&<p style={{fontSize:14}}>Durante Memoria del futuro (4:00–7:00), escucha la quinta y, si te resulta útil, representa círculos o tu escena elegida. Isabella conserva sus indicaciones. Escucha a volumen cómodo; la proporción es matemática, no un efecto garantizado.</p>}
+    </fieldset>
     {!url&&origin&&<iframe key={origin} ref={bridge} hidden title="Preparación privada de Isabella C" referrerPolicy="no-referrer" src={origin+player+"/bridge"}/>}
     <audio ref={audio} preload="auto" playsInline
         onPlay={e=>{if(e.currentTarget.loop)return;bindSession(e.currentTarget);markStarted(true);playState(true);finish(false);report("");try{navigator.mediaSession.playbackState="playing";}catch{}}}
@@ -192,9 +211,9 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
         onChange={e=>{const el=audio.current;if(el){el.currentTime=+e.target.value;move(el.currentTime);finish(false);}}}
         style={{display:"block",width:"100%",height:36,accentColor:gold}}/>
       <div style={{display:"flex",justifyContent:"space-between",fontVariantNumeric:"tabular-nums",marginBottom:14}}><span>{fmt(position)}</span><span>12:00</span></div>
-      <button type="button" style={button} onClick={toggle}>{playing?"Pausar":ended?"Escuchar de nuevo":started||position?"Reanudar":"Reproducir con Isabella C"}</button>
+      <button type="button" style={button} disabled={busy} onClick={toggle}>{playing?"Pausar":ended?"Escuchar de nuevo":started||position?"Reanudar":"Reproducir con Isabella C"}</button>
       <p>Cuando oigas la voz, puedes bloquear la pantalla. Las seis fases avanzan solas. Responde mentalmente.</p>
-      <a href={url} download="Arquitecto-Isabella-C-12min.wav" style={{color:gold}}>Descargar pista completa · WAV</a>
+      <a href={busy?undefined:url} aria-disabled={busy} download={soundBed==="geometric"?"Arquitecto-Isabella-C-Geometrico-12min.wav":"Arquitecto-Isabella-C-12min.wav"} style={{color:gold}}>Descargar pista completa · WAV</a>
       <p style={{fontSize:14}}>Si Safari interrumpe el audio, abre la descarga en Archivos y pulsa reproducir.</p>
       {!playing&&<details><summary>Administrar voz</summary><button type="button" onClick={remove} style={secondary}>Quitar guía de este navegador</button></details>}
     </>:!busy&&<>
