@@ -8,6 +8,17 @@ const button = {background:gold,color:"#12213a",padding:"15px 12px",fontSize:16,
 const secondary = {...button,background:"#182c46",color:"#e2f2ff",border:"1px solid #47607b",fontWeight:500};
 type SessionNavigator = {audioSession?:{type:string}};
 
+ function introWave(){
+  const b=new ArrayBuffer(44+48000*4),d=new DataView(b)
+  const tag=(i:number,s:string)=>new Uint8Array(b,i,s.length).set(new TextEncoder().encode(s))
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+  for(const [i,v] of [[4,b.byteLength-8],[16,16],[24,24000],[28,48000],[40,b.byteLength-44]])d.setUint32(i,v,true)
+  for(const [i,v] of [[20,1],[22,1],[32,2],[34,16]])d.setUint16(i,v,true)
+  const out=new Int16Array(b,44)
+  for(let i=0;i<out.length;i++)out[i]=380*Math.sin(Math.PI*i/out.length)**2*Math.sin(2*Math.PI*220*i/24000)
+  return new Blob([b],{type:'audio/wav'})
+ }
+
 export default function ContinuousGuide({origin,guide}:{origin:string;guide:string[]}) {
   const [message,report]=useState("Buscando tu guía en este dispositivo…");
   const [url,show]=useState("");
@@ -17,14 +28,19 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   const [started,markStarted]=useState(false);
   const [ended,finish]=useState(false);
   const remember=useRef(true);
-  const pending=useRef<{win:Window;origin:string;nonce:string}|null>(null);
+  const bridge=useRef<HTMLIFrameElement>(null);
+  const [ready,setReady]=useState("");
+  const [blocked,setBlocked]=useState(false);
+  const pending=useRef("");
+  const timer=useRef<number>(0);
+  const player="/frequency-healer/arquitecto";
   const audio=useRef<HTMLAudioElement>(null);
   const sequence=useRef(0);
   const release=useRef<null|(()=>void)>(null);
   const source=useRef("");
   const path="/?viva=1&inicio=2&isac=audio&track=9&continuo=1";
 
-  const prepare=useCallback(async (clips:string[],cached=false)=>{
+  const prepare=useCallback(async (clips:string[],cached=false,auto=false)=>{
     const run=++sequence.current;
     wait(true);report("Uniendo la voz, las pausas y el cierre en una pista de 12 minutos…");
     try{
@@ -32,8 +48,13 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
       if(run!==sequence.current)return;
       if(source.current)URL.revokeObjectURL(source.current);
       source.current=URL.createObjectURL(wave);
+      if(audio.current){audio.current.loop=false;audio.current.src=source.current;}
       show(source.current);move(0);finish(false);wait(false);
       report(cached?"Guía recuperada de este dispositivo.":"Isabella C lista para escuchar.");
+      if(auto && audio.current){
+        const el=audio.current;
+        void el.play().catch(()=>{if(run===sequence.current)report("La pista está lista. Pulsa Reproducir para continuar.");});
+      }
       if(!cached && remember.current){
         try { await cachedClips(clips); }
         catch { if(run===sequence.current) report("Pista lista para esta sesión. Puedes descargarla para conservarla."); }
@@ -55,35 +76,58 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
       else{wait(false);report("");}
     });
     return ()=>{
-      ++sequence.current;pending.current=null;
+      ++sequence.current;pending.current="";window.clearTimeout(timer.current);
       release.current?.();release.current=null;
       if(source.current)URL.revokeObjectURL(source.current);
       source.current="";
     };
   },[prepare]);
 
+  function stopIntro(){
+    const el=audio.current;
+    if(el?.loop){el.pause();el.loop=false;el.removeAttribute("src");el.load();}
+    if(source.current){URL.revokeObjectURL(source.current);source.current="";}
+    release.current?.();release.current=null;
+  }
+  function failed(){
+    pending.current="";window.clearTimeout(timer.current);stopIntro();
+    wait(false);setBlocked(true);report("No se pudo preparar aquí. Abre el reproductor privado para continuar.");
+  }
   useEffect(()=>{
+    if(!origin||url)return;
+    const check=window.setTimeout(()=>{if(!pending.current)setBlocked(true);},9000);
     async function receive(e:MessageEvent){
-      const req=pending.current;
-      if(!req||req.win!==e.source||req.origin!==e.origin||req.origin!==origin||req.nonce!==e.data?.nonce)return;
-      if(e.data.type==="isa-ready")req.win.postMessage({type:"isa-accept",nonce:req.nonce},origin);
-      if(e.data.type!=="isa-clips")return;
+      if(!bridge.current||e.source!==bridge.current.contentWindow||e.origin!==origin)return;
+      if(e.data?.type==="fh-ready"){
+        window.clearTimeout(check);setReady(origin);setBlocked(false);return;
+      }
+      if(!pending.current||e.data?.nonce!==pending.current)return;
+      if(e.data.type==="fh-progress"){
+        report("Preparando Isabella C · "+(Number(e.data.i)+1)+" de 7. Mantén la pantalla encendida.");return;
+      }
+      if(e.data.type==="fh-error"){failed();return;}
+      if(e.data.type!=="fh-pack")return;
+      pending.current="";window.clearTimeout(timer.current);
       try{
-        const clips=readPack(e.data.pack);
-        pending.current=null;
-        // Acknowledge receipt before iOS suspends the background Frequency Healer tab.
-        req.win.postMessage({type:"isa-received",nonce:req.nonce},origin);
-        await prepare(clips);
-      }catch{report("El archivo no corresponde al Arquitecto. Prueba con la descarga de ATENEA.");}
+        const ok=await prepare(readPack(e.data.pack),false,true);
+        if(ok===false)failed();
+      }catch{failed();}
     }
     window.addEventListener("message",receive);
-    return ()=>window.removeEventListener("message",receive);
-  },[origin,prepare]);
+    return ()=>{window.clearTimeout(check);window.removeEventListener("message",receive);};
+  },[origin,prepare,url]);
 
   function connect(){
-    const nonce=crypto.randomUUID(), win=window.open(origin+path+"#isa-link="+nonce,"_blank");
-    pending.current=win?{win,origin,nonce}:null;
-    report(win?"Pulsa Preparar en ATENEA y vuelve aquí. Si las pestañas no se conectan, importa el archivo de voz.":"Abre ATENEA desde el enlace de descarga e importa el archivo.");
+    const win=bridge.current?.contentWindow,el=audio.current;
+    if(!el||!win||pending.current||ready!==origin)return;
+    pending.current=crypto.randomUUID();
+    wait(true);report("Preparando Isabella C… Mantén la pantalla encendida.");
+    bindSession(el);
+    source.current=URL.createObjectURL(introWave());
+    el.src=source.current;el.loop=true;
+    void el.play().catch(()=>{});
+    timer.current=window.setTimeout(failed,180000);
+    win.postMessage({type:"fh-start",nonce:pending.current},origin);
   }
   function bindSession(el:HTMLAudioElement){
     if(release.current)return;
@@ -127,21 +171,23 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   function remove(){
     ++sequence.current;
     audio.current?.pause();release.current?.();release.current=null;
-    URL.revokeObjectURL(source.current);source.current="";show("");playState(false);markStarted(false);move(0);finish(false);
+    URL.revokeObjectURL(source.current);source.current="";audio.current?.removeAttribute("src");show("");playState(false);markStarted(false);move(0);finish(false);
     report("");
     void cachedClips(null).catch(()=>report("No se pudo borrar la copia local. Revisa el almacenamiento de Safari."));
   }
   const step=phases.filter(p=>p.at<=position).length-1;
   return <article style={{background:"#11243a",borderRadius:20,padding:18,marginBottom:16}}>
     <div style={{color:"#9beddc",fontSize:14,letterSpacing:1}}>ISABELLA C · MANOS LIBRES</div>
-    {url?<><h3 style={{font:"25px Georgia,serif",margin:"14px 0"}} aria-live="polite">{ended?"Práctica terminada":(step+1)+" de 6 · "+phases[step].name}</h3>
-      <p>{ended?"Cuando quieras, anota tu acción en Génesis. Esta escucha no generó registros.":guide[step]}</p>
-      <audio ref={audio} src={url} preload="auto" playsInline
-        onPlay={e=>{bindSession(e.currentTarget);markStarted(true);playState(true);finish(false);report("");try{navigator.mediaSession.playbackState="playing";}catch{}}}
-        onPause={()=>{playState(false);try{navigator.mediaSession.playbackState="paused";}catch{}}}
-        onTimeUpdate={e=>move(Math.floor(e.currentTarget.currentTime))}
+    {!url&&origin&&<iframe key={origin} ref={bridge} hidden title="Preparación privada de Isabella C" referrerPolicy="no-referrer" src={origin+player+"/bridge"}/>}
+    <audio ref={audio} preload="auto" playsInline
+        onPlay={e=>{if(e.currentTarget.loop)return;bindSession(e.currentTarget);markStarted(true);playState(true);finish(false);report("");try{navigator.mediaSession.playbackState="playing";}catch{}}}
+        onPause={e=>{if(e.currentTarget.loop)return;playState(false);try{navigator.mediaSession.playbackState="paused";}catch{}}}
+        onTimeUpdate={e=>!e.currentTarget.loop&&move(Math.floor(e.currentTarget.currentTime))}
         onEnded={()=>{finish(true);move(seconds);playState(false);release.current?.();release.current=null;}}
         onError={()=>report("No se pudo abrir el audio. Descarga la pista o carga la guía otra vez.")}/>
+    {url?<><h3 style={{font:"25px Georgia,serif",margin:"14px 0"}} aria-live="polite">{ended?"Práctica terminada":(step+1)+" de 6 · "+phases[step].name}</h3>
+      <p>{ended?"Cuando quieras, anota tu acción en Génesis. Esta escucha no generó registros.":guide[step]}</p>
+      
       <input type="range" aria-label="Posición de la práctica" min={0} max={seconds} value={position}
         onChange={e=>{const el=audio.current;if(el){el.currentTime=+e.target.value;move(el.currentTime);finish(false);}}}
         style={{display:"block",width:"100%",height:36,accentColor:gold}}/>
@@ -152,8 +198,9 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
       <p style={{fontSize:14}}>Si Safari interrumpe el audio, abre la descarga en Archivos y pulsa reproducir.</p>
       {!playing&&<details><summary>Administrar voz</summary><button type="button" onClick={remove} style={secondary}>Quitar guía de este navegador</button></details>}
     </>:!busy&&<>
-      <p>Prepara la voz una vez. Después podrás escuchar las seis fases con la pantalla bloqueada, sin responder ni tocar cada paso.</p>
-      {origin?<button type="button" style={button} onClick={connect}>Preparar Isabella C en ATENEA</button>
+      <p>Mantén la pantalla encendida hasta oír a Isabella. Después puedes bloquear el iPhone.</p>
+      {origin?(blocked?<a referrerPolicy="no-referrer" style={{...button,display:"block",boxSizing:"border-box",textAlign:"center"}} href={origin+player}>Abrir reproductor privado de Frequency Healer</a>
+        :<button type="button" disabled={ready!==origin} style={button} onClick={connect}>{ready===origin?"Iniciar con Isabella C":"Conectando la voz…"}</button>)
         :<a href="#conexion-atenea" style={{color:gold}}>Conectar mi ATENEA privada</a>}
       <p style={{fontSize:14}}>Solo las frases de la guía se generan con créditos de ElevenLabs. El micrófono queda apagado.</p>
       <label><input type="checkbox" defaultChecked onChange={e=>{remember.current=e.target.checked;}}/> Conservar la voz en este navegador</label>
@@ -163,7 +210,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
           const file=e.target.files?.[0];e.target.value="";if(!file)return;
           try{
             if(file.size>6000000)throw Error();
-            const clips=readPack(JSON.parse(await file.text()));pending.current=null;
+            const clips=readPack(JSON.parse(await file.text()));pending.current="";
             await prepare(clips);
           }catch{report("Elige el JSON de Isabella C para Arquitecto.");}
         }}/></label>
