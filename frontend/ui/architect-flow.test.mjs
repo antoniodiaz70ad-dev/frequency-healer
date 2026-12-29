@@ -48,3 +48,26 @@ test("Architect: one native 720s track, seek, pause, resume, cache and end witho
   await page.getByRole("button",{name:"Quitar guía de este navegador"}).click();
   await page.getByText("Importar guía de voz · JSON").waitFor();
 });
+
+test("Architect: one gesture prepares seven clips and starts without a popup",{timeout:50000},async t=>{
+  const context=await harness.browser.newContext({viewport:{width:390,height:844}});
+  t.after(()=>context.close());
+  const page=await context.newPage();
+  const privateOrigin="https://voice-fixture.chatgpt.site";
+  const fixture={schema:"fh.isabella.c.1",track:9,clips:Array(7).fill(tone())};
+  await page.route(privateOrigin+"/frequency-healer/arquitecto/bridge",route=>route.fulfill({
+    contentType:"text/html",body:`<script>
+      window.onmessage=e=>{
+        if(e.source!==parent||e.data.type!=='fh-start')return;
+        parent.postMessage({type:'fh-pack',nonce:e.data.nonce,pack:${JSON.stringify(fixture)}},e.origin);
+      };
+      parent.postMessage({type:'fh-ready'},${JSON.stringify(harness.origin)});
+    </script>`
+  }));
+  await page.goto(harness.origin+"/emocion?ritmo=arquitecto#atenea="+encodeURIComponent(privateOrigin));
+  await page.getByRole("button",{name:"Iniciar con Isabella C"}).click();
+  const audio=page.locator("article audio");
+  await eventually(async()=>assert.ok(await audio.evaluate(el=>!el.loop&&!el.paused&&el.duration===720&&el.currentTime>0)));
+  assert.equal(context.pages().length,1);
+  assert.equal(await page.locator("iframe[title*='Isabella']").count(),0);
+});
