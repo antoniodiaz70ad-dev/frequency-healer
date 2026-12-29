@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ContinuousGuide from "./ContinuousGuide";
 
 const guides=[["Siente los pies. Sin forzar una emoción, ¿cómo llegas a este día?","¿Qué cualidad eliges encarnar hoy?","Imagina una escena dentro de noventa días. ¿Qué detalle te permitiría comprobar el avance?","Observa tu voz y tu postura en esa escena. ¿Qué sensación quieres traer al presente?","Recuerda un obstáculo anterior. ¿Qué señal reconocerás antes de repetirlo?","Ensaya la ruta principal y una alternativa. Si aparece la señal, ¿qué harás?","Vuelve al presente. ¿Qué acción harás hoy y qué evidencia dejará?"],["Haz una pausa. Nota tu emoción. Recuerda lo aprendido y separa los hechos de lo que imaginas. ¿Qué decides hacer ahora?"],["Afloja los hombros y siente el cuerpo. ¿Qué emoción sigue contigo?","Recuerda la escena que imaginaste al comenzar el día. ¿Qué esperabas que sucediera?","¿Qué hiciste realmente y qué resultado puedes comprobar?","¿Qué señal reconociste o pasaste por alto?","Imagina que vuelve a aparecer esa señal. ¿Qué harás de otra manera mañana?","Vuelve a tu respiración. ¿Qué puedes dejar en pausa esta noche?"],["Siente los pies, suelta la mandíbula y respira a tu ritmo. YO SOY. Observa sin corregirte. ¿Qué emoción reconoces ahora?","Abre la atención al cuerpo y los sonidos. Recuerda una situación parecida. ¿Qué señal podrías estar pasando por alto hoy?","Imagina tres futuros. Uno que deseas, otro si sigues igual y una alternativa inesperada. ¿Cómo sería cada uno?","Elige una escena y observa tu postura y tu voz. ¿Qué cualidad de esa versión de ti puedes encarnar ahora?","Recorre hacia atrás el camino desde esa escena. Identifica un obstáculo y la decisión que lo resuelve. ¿Qué paso darás hoy y cómo lo comprobarás?","Recuerda lo aprendido. Imagina que aparece la señal y ensaya tu alternativa. ¿Qué harás cuando la reconozcas?"],["Siente el apoyo de tus pies y escucha un sonido cercano. Observa un pensamiento sin seguirlo. ¿Con qué intención llegas y qué sientes en el cuerpo?","Di para ti, YO SOY. Observa una exigencia que cargas como si fuera tu identidad. Si dejas de obedecerla por un instante, ¿qué puedes elegir?","Imagina un día dentro de noventa días. Mira una escena breve, escucha una frase y siente tu postura. ¿Qué detalle observable te indicaría que avanzaste?","Desde esa escena, vuelve al momento anterior. ¿Qué decisión la hizo posible? Retrocede un paso más hasta encontrar algo que dependa de ti hoy.","Reconoce la señal que suele activar tu reacción habitual. Ensaya una respuesta diferente. ¿Qué harás hoy cuando aparezca esa señal y a qué hora lo revisarás?","Vuelve a sentir tus pies. Elige una evidencia para comprobar tu acción. ¿Qué observarás esta noche, incluso si el resultado es distinto al que deseabas?"]];
 const tracks = [
@@ -117,7 +118,7 @@ function VoiceGuide({origin,index,stop}:{origin:string;index:number;stop:()=>voi
   const [step,move]=useState(0);
   const pending=useRef<{win:Window;nonce:string}|null>(null);
   const player=useRef<HTMLAudioElement>(null);
-  const track=tracks[index].id==="arquitecto"?9:index+4;
+  const track=index+4;
   const install=useCallback((pack:unknown)=>{
     const p=pack as {schema:string;track:number;clips:unknown[]};
     if(p?.schema!=="fh.isabella.c.1"||p.track!==track||!Array.isArray(p.clips)||p.clips.length!==guides[index].length||!p.clips.every(c=>typeof c==="string"&&c.length>0&&c.length<=800000&&/^[a-zA-Z0-9+/]+=*$/.test(c)))return false;
@@ -165,6 +166,7 @@ function VoiceGuide({origin,index,stop}:{origin:string;index:number;stop:()=>voi
 
 export default function Emocion() {
   const [index,choose]=useState(0);
+  const [manual,manualMode]=useState(false);
   const [address,setAddress]=useState("");
   const [playing,setPlaying]=useState(false);
   const [error,setError]=useState("");
@@ -200,20 +202,25 @@ export default function Emocion() {
   return <section style={{maxWidth:580,margin:"20px auto",padding:"22px 16px",borderRadius:26,background:"#0c1426",color:"#e5eefc",lineHeight:1.5}}>
     <small style={{color:track.color,letterSpacing:2}}>FREQUENCY HEALER · ISABELLA C</small>
     <h1 style={{font:"32px Georgia,serif",margin:"14px 0 20px"}}>Emoción y visualización</h1>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{tracks.map((p,i)=><button type="button" key={p.id} aria-pressed={index===i} style={{...button,gridColumn:p.id==="arquitecto"?"1/-1":"auto",flex:1,padding:"11px 3px",...(index===i?{color:"#142035",background:p.color}:{})}} onClick={()=>{silence();choose(i);}}>{p.label}<br/><small>{p.time}</small></button>)}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{tracks.map((p,i)=><button type="button" key={p.id} aria-pressed={index===i} style={{...button,gridColumn:p.id==="arquitecto"?"1/-1":"auto",flex:1,padding:"11px 3px",...(index===i?{color:"#142035",background:p.color}:{})}} onClick={()=>{silence();manualMode(false);choose(i);}}>{p.label}<br/><small>{p.time}</small></button>)}</div>
     <div aria-live="polite" style={{padding:"15px 0"}}>
       <h2 style={{color:track.color,font:"25px Georgia,serif"}}>{track.title}</h2>
       <p>{track.cue}</p>
     </div>
-    {track.id==="arquitecto"?<Architect guide={guides[index]} stop={silence}/>:<><button type="button" style={{...button,width:"100%"}} onClick={listen}>{playing?"Detener tono":"Preparación sonora · 30 s · "+track.hz+" Hz"}</button>
+    {track.id==="arquitecto"?<>
+      {manual?<Architect guide={guides[index]} stop={silence}/>:<ContinuousGuide origin={origin} guide={guides[index]}/>}
+      <button type="button" style={{...button,width:"100%"}} onClick={()=>manualMode(!manual)}>
+        {manual?"Volver a Isabella C · Manos libres":"Cambiar a lectura con pantalla encendida"}
+      </button>
+    </>:<><button type="button" style={{...button,width:"100%"}} onClick={listen}>{playing?"Detener tono":"Preparación sonora · 30 s · "+track.hz+" Hz"}</button>
     <p role="status" style={{fontSize:14,margin:"8px 0 20px"}}>{error||"Tono opcional a volumen bajo. Termina al abrir la guía privada."}</p></>}
     <h2 style={{fontSize:19}}>{track.id==="arquitecto"?"Práctica privada con registro":"Memoria del Futuro"}</h2>
     <p style={{fontSize:15}}>Isabella te guía por voz en ATENEA. Las prácticas del día se guardan en una única ficha diaria de Génesis al confirmar tus respuestas.</p>
-    <details open={!origin}><summary style={{cursor:"pointer",overflowWrap:"anywhere"}}>{origin||"Conecta tu ATENEA privada"}</summary>
+    <details id="conexion-atenea" open={!origin}><summary style={{cursor:"pointer",overflowWrap:"anywhere"}}>{origin||"Conecta tu ATENEA privada"}</summary>
       <label>Dirección de tu sitio de ATENEA<input type="url" autoComplete="off" placeholder="https://…chatgpt.site" value={address} onChange={e=>setAddress(e.target.value)} style={{...button,width:"100%",boxSizing:"border-box",margin:"10px 0"}}/></label>
     </details>
-    {origin?<a href={origin+"/?viva=1&inicio=2&tres=1&ritmo="+track.id} referrerPolicy="no-referrer" onClick={silence} style={{...button,display:"block",textAlign:"center",background:track.color,color:"#10192c",fontWeight:700,marginTop:14}}>Abrir con Isabella C · {track.label}</a>:<small>Introduce la dirección de tu ATENEA para activar la voz y el guardado. Aquí no se guardan respuestas.</small>}
-    {origin&&<VoiceGuide key={origin+index} origin={origin} index={index} stop={silence}/>}
+    {origin?<a href={origin+"/?viva=1&inicio=2&tres=1&ritmo="+track.id} referrerPolicy="no-referrer" onClick={silence} style={{...button,display:"block",textAlign:"center",background:track.color,color:"#10192c",fontWeight:700,marginTop:14}}>{track.id==="arquitecto"?"Abrir con respuestas paso a paso":"Abrir con Isabella C · "+track.label}</a>:<small>Introduce tu dirección para conectar con ATENEA. Aquí no se guardan respuestas.</small>}
+    {origin&&track.id!=="arquitecto"&&<VoiceGuide key={origin+index} origin={origin} index={index} stop={silence}/>}
     <a href={origin?"/ondas.html#site="+encodeURIComponent(origin):"/ondas.html"} onClick={silence} style={{display:"block",marginTop:20,color:"#96f4de"}}>Laboratorio de ondas · Resonancia y diseño inverso</a>
     <a href="/plasma.html" onClick={silence} style={{display:"block",marginTop:20,color:"#d6e8fc"}}>Plasma y fotones oscuros · Laboratorio</a>
     <Link href="/yo-soy" style={{display:"block",marginTop:20,color:"#d6e8fc"}}>Volver a YO SOY</Link>
