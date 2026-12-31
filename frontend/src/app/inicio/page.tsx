@@ -12,7 +12,7 @@ export default function HomePage(){
  return <div className="rl-home"><p className="rl-home-eyebrow">Tu espacio de exploración</p>
  <h1>Una pregunta.<br/>Un camino para explorar.</h1>
  <p className="rl-home-description">Practica con sonido, comprende sus principios y contrasta tus observaciones.</p>
- <fieldset className="rl-purpose"><legend>Hoy quiero</legend><div className="rl-purpose-options">
+ <p><Link href="/emocion?ritmo=arquitecto" className="rl-button">Arquitecto · Isabella C · 12 min</Link></p><fieldset className="rl-purpose"><legend>Hoy quiero</legend><div className="rl-purpose-options">
  {choices.map(c=><label key={c.id} className="rl-purpose-option"><input type="radio" name="purpose" value={c.id} checked={purpose===c.id} onChange={()=>setPurpose(c.id)}/><span className="rl-purpose-name">{c.title}</span><span className="rl-purpose-description">{c.description}</span></label>)}
  </div></fieldset><div className="rl-home-actions"><Link href={selected.href} className="rl-button">{selected.cta}</Link><Link href="/mis-registros" className="rl-text-link">Ver mis registros</Link></div><FavoriteList/></div>;
 }
