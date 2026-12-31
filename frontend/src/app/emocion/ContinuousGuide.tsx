@@ -42,7 +42,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   const sequence=useRef(0);
   const release=useRef<null|(()=>void)>(null);
   const source=useRef("");
-  const path="/?viva=1&inicio=2&isac=audio&track=9&continuo=1";
+  const [attempt,retry]=useState(0);
 
   const prepare=useCallback(async (clips:string[],cached=false,auto=false)=>{
     const run=++sequence.current;
@@ -80,7 +80,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
     const run=++sequence.current;
     void cachedClips().catch(()=>undefined).then(clips=>{
       if(sequence.current!==run)return;
-      if(clips)void prepare(clips,true);
+      if(clips?.length)void prepare(clips,true);
       else{wait(false);report("");}
     });
     return ()=>{
@@ -99,7 +99,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
   }
   function failed(){
     pending.current="";window.clearTimeout(timer.current);stopIntro();
-    wait(false);setBlocked(true);report("No se pudo preparar aquí. Abre el reproductor privado para continuar.");
+    wait(false);setBlocked(true);report("No se pudo conectar la voz. Reintenta aquí o importa la guía guardada.");
   }
   useEffect(()=>{
     if(!origin||url)return;
@@ -123,7 +123,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
     }
     window.addEventListener("message",receive);
     return ()=>{window.clearTimeout(check);window.removeEventListener("message",receive);};
-  },[origin,prepare,url]);
+  },[origin,prepare,url,attempt]);
 
   function connect(){
     const win=bridge.current?.contentWindow,el=audio.current;
@@ -197,7 +197,7 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
       <label style={{display:"block",marginTop:8}}><input type="radio" name="architect-bed" checked={soundBed==="geometric"} onChange={()=>changeBed("geometric")}/> Resonancia geométrica · 432 + 648 Hz</label>
       {soundBed==="geometric"&&<p style={{fontSize:14}}>Durante Memoria del futuro (4:00–7:00), escucha la quinta y, si te resulta útil, representa círculos o tu escena elegida. Isabella conserva sus indicaciones. Escucha a volumen cómodo; la proporción es matemática, no un efecto garantizado.</p>}
     </fieldset>
-    {!url&&origin&&<iframe key={origin} ref={bridge} hidden title="Preparación privada de Isabella C" referrerPolicy="no-referrer" src={origin+player+"/bridge"}/>}
+    {!url&&origin&&<iframe key={origin+":"+attempt} ref={bridge} hidden title="Preparación privada de Isabella C" referrerPolicy="no-referrer" src={origin+player+"/bridge"}/>}
     <audio ref={audio} preload="auto" playsInline
         onPlay={e=>{if(e.currentTarget.loop)return;bindSession(e.currentTarget);markStarted(true);playState(true);finish(false);report("");try{navigator.mediaSession.playbackState="playing";}catch{}}}
         onPause={e=>{if(e.currentTarget.loop)return;playState(false);try{navigator.mediaSession.playbackState="paused";}catch{}}}
@@ -214,17 +214,26 @@ export default function ContinuousGuide({origin,guide}:{origin:string;guide:stri
       <button type="button" style={button} disabled={busy} onClick={toggle}>{playing?"Pausar":ended?"Escuchar de nuevo":started||position?"Reanudar":"Reproducir con Isabella C"}</button>
       <p>Cuando oigas la voz, puedes bloquear la pantalla. Las seis fases avanzan solas. Responde mentalmente.</p>
       <a href={busy?undefined:url} aria-disabled={busy} download={soundBed==="geometric"?"Arquitecto-Isabella-C-Geometrico-12min.wav":"Arquitecto-Isabella-C-12min.wav"} style={{color:gold}}>Descargar pista completa · WAV</a>
-      <p style={{fontSize:14}}>Si Safari interrumpe el audio, abre la descarga en Archivos y pulsa reproducir.</p>
+      <p style={{fontSize:14}}>Si el audio se interrumpe, pulsa Reanudar aquí o desde la pantalla bloqueada.</p>
       {!playing&&<details><summary>Administrar voz</summary><button type="button" onClick={remove} style={secondary}>Quitar guía de este navegador</button></details>}
     </>:!busy&&<>
       <p>Mantén la pantalla encendida hasta oír a Isabella. Después puedes bloquear el iPhone.</p>
-      {origin?(blocked?<a referrerPolicy="no-referrer" style={{...button,display:"block",boxSizing:"border-box",textAlign:"center"}} href={origin+player}>Abrir reproductor privado de Frequency Healer</a>
+      {origin?(blocked?<button type="button" style={button} onClick={()=>{setReady("");setBlocked(false);retry(n=>n+1);report("");}}>Reintentar aquí</button>
         :<button type="button" disabled={ready!==origin} style={button} onClick={connect}>{ready===origin?"Iniciar con Isabella C":"Conectando la voz…"}</button>)
         :<a href="#conexion-atenea" style={{color:gold}}>Conectar mi ATENEA privada</a>}
       <p style={{fontSize:14}}>Solo las frases de la guía se generan con créditos de ElevenLabs. El micrófono queda apagado.</p>
       <label><input type="checkbox" defaultChecked onChange={e=>{remember.current=e.target.checked;}}/> Conservar la voz en este navegador</label>
       <details style={{marginTop:14}}><summary>Importar guía de voz · JSON</summary>
-        {origin&&<p><a href={origin+path} target="_blank" rel="noopener noreferrer" style={{color:gold}}>Descargar guía en ATENEA</a></p>}
+        <label>Pegar paquete de voz
+          <textarea rows={2} style={{width:"100%"}} placeholder="Pega la guía en JSON" onPaste={e=>{
+            e.preventDefault();
+            try{
+              const raw=e.clipboardData.getData("text/plain");
+              if(raw.length>6000000)throw Error();
+              void prepare(readPack(JSON.parse(raw)));
+            }catch{report("El paquete de voz no es válido.");}
+          }}/>
+        </label>
         <label>Archivo de Isabella C<input type="file" accept=".json,application/json" style={{width:"100%",marginTop:12}} onChange={async e=>{
           const file=e.target.files?.[0];e.target.value="";if(!file)return;
           try{

@@ -159,6 +159,7 @@ export default function LandingPage() {
             <Link className={styles.primary} href={VOICE_ENABLED ? "/voz" : "/inicio"} prefetch={false}>
               {VOICE_ENABLED ? "Comenzar sesión guiada" : "Entrar a Resonance Lab"} <Arrow />
             </Link>
+            <Link className={styles.secondary} href="/emocion?ritmo=arquitecto">Arquitecto · Isabella C · 12 min</Link>
             <a className={styles.secondary} href="#method">
               Ver método <span aria-hidden="true">↓</span>
             </a>
